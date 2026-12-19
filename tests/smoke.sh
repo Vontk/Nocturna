@@ -4,6 +4,7 @@ mkdir -p screenshots
 trap 'adb logcat -b crash -d; adb logcat -d -s MediaRecorder MediaProvider AudioRecord Nocturna | tail -45' EXIT
 adb shell getprop ro.product.cpu.abilist
 adb shell settings put system screen_off_timeout 600000
+adb shell settings put global hide_error_dialogs 1
 adb install -g anterior.apk
 open_app() {
   adb shell am start -W -n ar.noche.notas/.Main
@@ -30,6 +31,10 @@ PY
 }
 open_app
 capture anterior
+if grep -q 'Pixel Launcher' screenshots/anterior.xml; then
+  tap anterior 'Wait'
+  capture anterior
+fi
 tap anterior 'Un toque'
 adb shell input tap 450 850
 sleep 4
@@ -45,6 +50,11 @@ open_app
 capture inicio
 tap inicio 'Nota 20'
 capture nota
+if ! grep -q 'Transcribir en el teléfono' screenshots/nota.xml; then
+  adb shell input swipe 540 1700 540 500
+  sleep 1
+  capture nota
+fi
 tap nota 'Transcribir'
 for attempt in {1..24}; do
   sleep 5
@@ -67,8 +77,11 @@ capture oscuro
 tap oscuro 'Nota 20' long
 capture opciones
 tap opciones 'Cambiar nombre'
+capture nombre
+tap nombre 'Nota 20'
 adb shell input keyevent KEYCODE_MOVE_END
 adb shell input text Prueba
+adb shell input keyevent KEYCODE_BACK
 sleep 1
 capture cambiar
 tap cambiar 'Guardar'

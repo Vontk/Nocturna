@@ -12,9 +12,19 @@ Tocá **Grabar** para iniciar una nota sin activar el modo nocturno. Tocá **Det
 
 Actualizá sin desinstalar para mantener acceso a tus notas. En **Grabaciones**, tocá una fila para abrir el reproductor. Si falta un audio, tocá **Abrir audio** y elegí uno o varios archivos de Recordings/Nocturna. Se vinculan mediante el selector de Android y quedan en su ubicación original. Nocturna no pide acceso general a la música. El título nuevo es interno. Al compartir se envía el archivo con su nombre original.
 
-**Transcribir** usa [whisper.cpp](https://github.com/ggml-org/whisper.cpp) con el [modelo Tiny multilingüe Q5_1](https://huggingface.co/ggerganov/whisper.cpp) en español. El modelo ocupa unos 31 MiB y viene incluido para funcionar sin Internet. Se carga al pedir una transcripción y se libera al terminar. Procesa hasta cinco minutos con dos hilos. Mantené la app abierta mientras se genera el texto. Probá con voz clara. El ruido, los susurros y los silencios pueden causar omisiones o texto incorrecto.
+Mantené pulsada cualquier nota o tocá **⋮** en la lista o en el reproductor. Podés cambiarle el nombre, compartirla, destacarla o eliminarla. El borrado con confirmación es permanente para las grabaciones propias. Los archivos vinculados se pueden quitar de la lista sin borrar el original. Ambas acciones quitan el texto asociado. Buscá palabras en el título o la transcripción desde el campo de búsqueda.
 
-Los títulos y las transcripciones quedan en los datos privados de la aplicación hasta que los borres desde los ajustes de Android o desinstales. Eliminar el audio desde Archivos no borra la transcripción. La app solo comparte audio al usar Compartir y copia el texto al portapapeles al seleccionar Copiar texto.
+### En la web
+
+Tocá **Usar Groq en la web** o **Mejorar con Groq**. Creá una [clave personal](https://console.groq.com/keys) del plan gratuito e ingresala en el cuadro de Nocturna. Habilitá el permiso de red en GrapheneOS si querés usar esta opción. Cada vez que confirmás **Enviar**, se envía el archivo completo, incluidos sus posibles metadatos, por HTTPS a [Groq](https://console.groq.com/docs/speech-to-text) para procesarlo con Whisper Large V3 en español. Límite de la app de 24 MB. Consultá las [cuotas gratuitas](https://console.groq.com/docs/rate-limits) y el [tratamiento de datos](https://console.groq.com/docs/your-data) antes de enviar material sensible. Un plan de pago puede generar cargos.
+
+La clave se conserva en memoria durante la sesión. Tocá **Olvidar clave de Groq** para quitarla. El texto anterior se reemplaza solo cuando llega una transcripción nueva con contenido. No hay sincronización automática.
+
+### En el teléfono
+
+**Transcribir en el teléfono** usa [whisper.cpp](https://github.com/ggml-org/whisper.cpp) con el [modelo Tiny multilingüe Q5_1](https://huggingface.co/ggerganov/whisper.cpp) en español. El modelo ocupa unos 31 MiB y viene incluido para funcionar sin Internet. Se carga al pedir una transcripción y se libera al terminar. Procesa hasta cinco minutos con dos hilos. Mantené la app abierta mientras se genera el texto. Probá con voz clara. El ruido, los susurros y los silencios pueden causar omisiones o texto incorrecto.
+
+Los títulos y las transcripciones quedan en los datos privados de la aplicación hasta que quites la nota, borres los datos de la app o desinstales. Eliminar el audio desde Archivos no borra la transcripción. La app copia el texto al portapapeles al seleccionar Copiar texto.
 
 ## Uso
 
@@ -22,7 +32,7 @@ Instalá Nocturna.apk desde Archivos, permití el micrófono mientras se usa la 
 
 En Bajo consumo dejá la app al frente. Esperá al apagado automático o pulsá encendido. Para cada acción despertá el equipo y tocá la superficie negra. Si aparece el bloqueo del sistema, desbloqueá y volvé a la app. En Un toque la pantalla sigue encendida y el bloqueo automático puede quedar suspendido. Mantené pulsado para salir. El indicador de privacidad del sistema puede verse. Los ajustes de vibración o No molestar pueden silenciar las señales. Esperá medio segundo después del pulso inicial y dejá pasar al menos un segundo antes de parar. Dos pulsos confirman guardado y tres indican error. Límite de cinco minutos por nota. Salir con Inicio no detiene una grabación, usá Guardar en la notificación.
 
-Los M4A quedan en almacenamiento compartido, accesibles a otras apps con permiso de audio y pueden sobrevivir a la desinstalación. Nocturna no solicita Internet. El servicio de micrófono solo se inicia al pedir una nota. No hay sondeo ni bloqueo explícito de CPU.
+Los M4A quedan en almacenamiento compartido, accesibles a otras apps con permiso de audio y pueden sobrevivir a la desinstalación. Solo la opción de Groq requiere acceso a Internet. El servicio de micrófono solo se inicia al pedir una nota. No hay sondeo ni bloqueo explícito de CPU.
 
 ## Compilación
 

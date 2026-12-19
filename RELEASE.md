@@ -1,10 +1,12 @@
-## Biblioteca y transcripción local
+## Tu biblioteca, más fácil de organizar
 
-Grabá directamente desde la biblioteca o usá los modos nocturnos.
+Mantené pulsada una nota o tocá ⋮ para cambiarle el nombre, destacarla, compartirla o eliminarla. El borrado pide confirmación y elimina el archivo y su texto. Quitar un audio vinculado conserva el original.
 
-- Buscá las notas guardadas por Nocturna en Grabaciones. Si te falta alguna, usá Abrir audio y seleccioná los archivos en Recordings/Nocturna.
-- Tocá una nota para escucharla, avanzar o retroceder cinco segundos, cambiar su título o compartir el audio.
-- Tocá Transcribir para generar y copiar el texto en español. Whisper Tiny funciona en el dispositivo, sin cuenta, conexión ni suscripción. Puede cometer errores, especialmente con susurros.
-- Interfaz con colores del sistema, tema claro y oscuro e ícono adaptativo y monocromático.
+Buscá en títulos y transcripciones. Las destacadas aparecen primero y el resto se agrupa por fecha.
 
-Actualizá sobre la versión anterior sin desinstalar. Requiere Android 14 o posterior y ARM64. El APK incluye el modelo. En Obtainium agregá https://github.com/Vontk/Nocturna.
+## Transcripción a elección
+
+- **En el teléfono** sigue funcionando sin conexión con Whisper Tiny.
+- **Usar Groq en la web** envía solo la nota que confirmes a Whisper Large V3. Requiere acceso a la red y [una clave personal de Groq](https://console.groq.com/keys). El plan gratuito tiene [límites](https://console.groq.com/docs/rate-limits). Si ya tenés texto, elegí **Mejorar con Groq**.
+
+Actualizá desde Obtainium sin desinstalar. La versión 1.2 incorpora el permiso de Internet. No sube notas automáticamente.
