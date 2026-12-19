@@ -20,7 +20,12 @@ import java.text.SimpleDateFormat;
 import static android.Manifest.permission.*;
 
 public class Main extends Activity {
-    private boolean night, continuous, dark;
+    private boolean night, continuous, dark, direct;
+    private final BroadcastReceiver saved=new BroadcastReceiver(){
+        public void onReceive(Context c,Intent i){
+            if(!night && open==null)menu();
+        }
+    };
     private long last;
     private final Handler timer=new Handler(Looper.getMainLooper());
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -45,6 +50,7 @@ public class Main extends Activity {
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        registerReceiver(saved,new IntentFilter(Memo.CHANGED),RECEIVER_NOT_EXPORTED);
         prefs=getSharedPreferences("notes",MODE_PRIVATE);
         dark=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         bg=getColor(dark?android.R.color.system_neutral1_900:android.R.color.system_neutral1_50);
@@ -104,10 +110,19 @@ public class Main extends Activity {
         getWindow().getInsetsController().setSystemBarsAppearance(dark?0:bars,bars);
     }
     private void menu(){
+        currentTranscript=null; play=null; wave=null; progress=null; clock=null;
         open=null; screen();
         LinearLayout title=box(page,true,0,2);
         grow(text(title,"Nocturna",34,ink));
-        action(title,"Abrir audio",false,this::pick);
+        if(Memo.active==null && !Memo.requested) action(title,"Abrir audio",false,this::pick);
+        if(Memo.active!=null || Memo.requested){
+            LinearLayout live=box(page,false,surface,20);
+            text(live,"Grabando nota",25,ink);
+            text(live,"Se guardará al llegar a cinco minutos.",15,sub);
+            Button stop=action(live,"■   Detener y guardar",true,()->Memo.toggle(this));
+            round(stop,0xffb3261e,34); stop.setTextColor(Color.WHITE);
+            return;
+        }
         LinearLayout card=box(page,false,surface,17);
         LinearLayout modes=box(card,true,0,0);
         grow(action(modes,"Bajo consumo",true,()->startNight(false)));
@@ -115,7 +130,11 @@ public class Main extends Activity {
         grow(action(modes,"Un toque",false,()->startNight(true)));
         text(card,"Bajo consumo permite apagar la pantalla. Un toque la mantiene negra y activa hasta 8 h y puede impedir el bloqueo.",14,sub);
         text(card,"Tocá para grabar o guardar. Mantené pulsado para salir.",15,ink);
-        text(page,"Grabaciones",24,ink);
+        LinearLayout heading=box(page,true,0,0);
+        grow(text(heading,"Grabaciones",24,ink));
+        Button record=action(heading,"●   Grabar",true,()->{direct=true;permissions();});
+        round(record,dark?0xffffb4ab:0xffb3261e,32);
+        record.setTextColor(dark?0xff690005:Color.WHITE);
         LinearLayout list=box(page,false,0,0);
         text(list,"Buscando notas…",15,sub);
         int version=generation;
@@ -334,15 +353,23 @@ public class Main extends Activity {
     }
     private LinearLayout currentTranscript;
     private void startNight(boolean on){
-        continuous=on;
+        continuous=on; direct=false; permissions();
+    }
+    private void permissions(){
         if(checkSelfPermission(RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED ||
            checkSelfPermission(POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{RECORD_AUDIO,POST_NOTIFICATIONS},1);
-        else arm();
+        else begin();
     }
     public void onRequestPermissionsResult(int code,String[] p,int[] result){
-        if(checkSelfPermission(RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) arm();
+        if(checkSelfPermission(RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) begin();
         else toast("Activá el permiso de micrófono para grabar.");
+    }
+    private void begin(){
+        if(direct){
+            Memo.toggle(this);
+            menu();
+        }else arm();
     }
     private void arm(){
         night=true;
@@ -371,7 +398,8 @@ public class Main extends Activity {
     private void exitNight(){
         night=false;
         timer.removeCallbacksAndMessages(null);
-        if(Memo.active!=null || Memo.requested) stopService(new Intent(this,Memo.class));
+        if(Memo.active!=null) Memo.toggle(this);
+        else if(Memo.requested) stopService(new Intent(this,Memo.class));
         setShowWhenLocked(false);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         brightness(-1);
@@ -379,5 +407,5 @@ public class Main extends Activity {
         menu();
     }
     protected void onPause(){pause();super.onPause();}
-    protected void onDestroy(){release();timer.removeCallbacksAndMessages(null);super.onDestroy();}
+    protected void onDestroy(){unregisterReceiver(saved);release();timer.removeCallbacksAndMessages(null);super.onDestroy();}
 }

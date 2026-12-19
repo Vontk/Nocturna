@@ -49,3 +49,14 @@ sleep 25
 capture texto
 adb shell pidof ar.noche.notas
 grep -q 'Copiar texto' screenshots/texto.xml
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+capture biblioteca
+tap biblioteca '●'
+capture grabando
+tap grabando '■'
+capture guardado
+test "$(grep -o 'Nota 20' screenshots/guardado.xml | wc -l)" -ge 2
+adb shell cmd uimode night yes
+sleep 2
+capture oscuro

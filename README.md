@@ -6,6 +6,8 @@ En **Añadir aplicación**, pegá `https://github.com/Vontk/Nocturna` y confirm�
 
 ## Biblioteca y transcripción
 
+Tocá **Grabar** para iniciar una nota sin activar el modo nocturno. Tocá **Detener y guardar** para verla en la lista.
+
 Actualizá sin desinstalar para mantener acceso a tus notas. En **Grabaciones**, tocá una fila para abrir el reproductor. Si falta un audio, tocá **Abrir audio** y elegí uno o varios archivos de Recordings/Nocturna. Se vinculan mediante el selector de Android y quedan en su ubicación original. Nocturna no pide acceso general a la música. El título nuevo es interno. Al compartir se envía el archivo con su nombre original.
 
 **Transcribir** usa [whisper.cpp](https://github.com/ggml-org/whisper.cpp) con el [modelo Tiny multilingüe Q5_1](https://huggingface.co/ggerganov/whisper.cpp) en español. El modelo ocupa unos 31 MiB y viene incluido para funcionar sin Internet. Se carga al pedir una transcripción y se libera al terminar. Procesa hasta cinco minutos con dos hilos. Mantené la app abierta mientras se genera el texto. Probá con voz clara. El ruido, los susurros y los silencios pueden causar omisiones o texto incorrecto.

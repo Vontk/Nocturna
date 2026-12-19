@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 public class Memo extends Service {
+    static final String CHANGED="ar.noche.notas.SAVED";
     static Memo active;
     static boolean requested;
     private MediaRecorder recorder;
@@ -110,6 +111,7 @@ public class Memo extends Service {
         active=null;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
+        sendBroadcast(new Intent(CHANGED).setPackage(getPackageName()));
         if(ok) buzz(this,0,70,110,70); else error(this);
     }
     public void onDestroy() { if(active==this) finishNote(true); super.onDestroy(); }
