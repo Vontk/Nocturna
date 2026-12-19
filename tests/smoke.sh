@@ -25,7 +25,7 @@ for e in ET.parse('screenshots/'+sys.argv[1]+'.xml').iter('node'):
 else: raise SystemExit('No se encontró '+sys.argv[2])
 PY
 )
-  adb shell input tap $position
+  if [ "${3:-}" = long ]; then adb shell input swipe $position $position 900; else adb shell input tap $position; fi
   sleep 2
 }
 open_app
@@ -64,3 +64,20 @@ test "$(grep -o 'Nota 20' screenshots/guardado.xml | wc -l)" -ge 2
 adb shell cmd uimode night yes
 sleep 2
 capture oscuro
+tap oscuro 'Nota 20' long
+capture opciones
+tap opciones 'Cambiar nombre'
+adb shell input keyevent KEYCODE_MOVE_END
+adb shell input text Prueba
+sleep 1
+capture cambiar
+tap cambiar 'Guardar'
+capture editado
+grep -q Prueba screenshots/editado.xml
+tap editado 'Nota 20' long
+capture opciones2
+tap opciones2 'Eliminar grabación'
+capture confirmar
+tap confirmar 'Eliminar'
+capture borrado
+test "$(grep -o 'Nota 20' screenshots/borrado.xml | wc -l)" -eq 1

@@ -128,14 +128,27 @@ public class Main extends Activity {
         grow(action(modes,"Bajo consumo",true,()->startNight(false)));
         modes.addView(new Space(this),dp(8),1);
         grow(action(modes,"Un toque",false,()->startNight(true)));
-        text(card,"Bajo consumo permite apagar la pantalla. Un toque la mantiene negra y activa hasta 8 h y puede impedir el bloqueo.",14,sub);
-        text(card,"Tocá para grabar o guardar. Mantené pulsado para salir.",15,ink);
+        text(card,"Un toque mantiene la pantalla negra y activa hasta 8 h. Puede impedir el bloqueo.",14,sub);
+        text(card,"Mantené pulsado para salir del modo nocturno.",15,ink);
         LinearLayout heading=box(page,true,0,0);
         grow(text(heading,"Grabaciones",24,ink));
         Button record=action(heading,"●   Grabar",true,()->{direct=true;permissions();});
         round(record,dark?0xffffb4ab:0xffb3261e,32);
         record.setTextColor(dark?0xff690005:Color.WHITE);
         LinearLayout list=box(page,false,0,0);
+        EditText search=new EditText(this);
+        search.setSingleLine();search.setHint("Buscar en títulos y transcripciones");search.setTextSize(15);
+        search.setTextColor(ink);search.setHintTextColor(sub);round(search,tint,30);
+        search.setPadding(dp(18),0,dp(12),0);search.setText(query);
+        page.addView(search,page.indexOfChild(list),new LinearLayout.LayoutParams(-1,dp(50)));
+        page.setFocusableInTouchMode(true);page.requestFocus();
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void afterTextChanged(android.text.Editable value){
+                query=value.toString().toLowerCase(Locale.ROOT);populate(list);
+            }
+            public void beforeTextChanged(CharSequence s,int i,int j,int k){}
+            public void onTextChanged(CharSequence s,int i,int j,int k){}
+        });
         text(list,"Buscando notas…",15,sub);
         int version=generation;
         disk.execute(()->{
@@ -159,21 +172,124 @@ public class Main extends Activity {
                 if(version!=generation || isDestroyed())return;
                 notes.clear(); notes.addAll(result); list.removeAllViews();
                 if(problem)text(list,"No se pudo leer la biblioteca.",16,ink);
-                if(notes.isEmpty())text(list,"Tus notas aparecerán acá. Para recuperar audios anteriores, tocá Abrir audio y buscá Recordings → Nocturna.",16,sub);
-                for(Note note:notes) row(list,note);
+                if(!problem)populate(list);
             });
         });
     }
     private String time(long ms){return String.format(Locale.ROOT,"%d:%02d",ms/60000,ms/1000%60);}
     private String title(Note n){return prefs.getString("title"+n.key,n.name.replaceFirst("(?i)\\.m4a$",""));}
+    private String query="";
+    private void populate(LinearLayout list){
+        list.removeAllViews();
+        String previous="";
+        int shown=0;
+        for(int pass=0;pass<2;pass++)for(Note n:notes){
+            boolean star=prefs.getBoolean("star"+n.key,false);
+            if(star!=(pass==0))continue;
+            String body=prefs.getString(n.key,"");
+            if(!(title(n)+" "+body).toLowerCase(Locale.ROOT).contains(query))continue;
+            String group=star?"Destacadas":n.date==0?"Vinculadas":
+                android.text.format.DateUtils.isToday(n.date)?"Hoy":
+                new SimpleDateFormat("d 'de' MMMM yyyy",new Locale("es","AR")).format(new Date(n.date));
+            if(!group.equals(previous))text(list,group,14,accent);
+            previous=group;shown++;row(list,n);
+        }
+        if(shown==0)text(list,query.isEmpty()?"Grabá tu primera nota o tocá Abrir audio para vincular archivos de Recordings/Nocturna.":"No hay coincidencias.",16,sub);
+    }
+    private void more(LinearLayout b,Note n){
+        TextView dots=text(b,"⋮",28,ink);dots.setGravity(Gravity.CENTER);
+        dots.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(52)));
+        dots.setContentDescription("Opciones de "+title(n));
+        dots.setOnClickListener(v->options(n));
+        dots.setOnLongClickListener(v->{options(n);return true;});
+    }
     private void row(LinearLayout list,Note n){
-        LinearLayout row=box(list,true,surface,15);
-        TextView triangle=text(row,"▶",21,accent); triangle.setWidth(dp(41));
+        LinearLayout row=box(list,true,surface,12);
+        TextView triangle=text(row,"▶",16,accent);
+        triangle.setGravity(Gravity.CENTER);round(triangle,tint,22);
+        triangle.setLayoutParams(new LinearLayout.LayoutParams(dp(42),dp(42)));
         LinearLayout info=box(null,false,0,0); row.addView(info); grow(info);
-        text(info,title(n),17,ink);
-        String stamp=n.date==0?"Archivo vinculado":new SimpleDateFormat("d MMM · HH:mm",new Locale("es","AR")).format(new Date(n.date));
-        text(info,stamp+(n.duration>0?"   ·   "+time(n.duration):"")+(prefs.contains(n.key)?"   ·   Texto":""),13,sub);
+        info.setPadding(dp(12),0,0,0);
+        TextView name=text(info,title(n),17,ink);name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        String stamp=n.date==0?"Archivo vinculado":new SimpleDateFormat("HH:mm",Locale.ROOT).format(new Date(n.date));
+        text(info,stamp+(n.duration>0?"   ·   "+time(n.duration):""),13,sub);
+        if(prefs.contains(n.key)){
+            TextView preview=text(info,prefs.getString(n.key,""),14,sub);
+            preview.setSingleLine();preview.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
+        more(row,n);
         row.setOnClickListener(v->detail(n,true));
+        row.setOnLongClickListener(v->{options(n);return true;});
+    }
+    private void refresh(Note n){if(open!=null)detail(n,false);else menu();}
+    private void options(Note n){
+        pause();
+        Dialog sheet=new Dialog(this);
+        sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout body=box(null,false,surface,22);
+        TextView heading=text(body,title(n),22,ink);heading.setMaxLines(2);
+        boolean star=prefs.getBoolean("star"+n.key,false);
+        String[] labels={"Cambiar nombre",star?"Quitar de destacadas":"Destacar","Compartir audio",
+            n.date==0?"Quitar de la biblioteca":"Eliminar grabación"};
+        for(int i=0;i<labels.length;i++){
+            int index=i;
+            TextView opt=text(body,labels[i],17,i==3?(dark?0xffffb4ab:0xffab211b):ink);
+            opt.setGravity(Gravity.CENTER_VERTICAL);opt.setMinHeight(dp(55));
+            opt.setOnClickListener(v->{
+                sheet.dismiss();
+                switch(index){
+                    case 0: rename(n);break;
+                    case 1:prefs.edit().putBoolean("star"+n.key,!star).apply();refresh(n);break;
+                    case 2:share(n);break;
+                    case 3:remove(n);break;
+                }
+            });
+        }
+        action(body,"Cerrar",false,sheet::dismiss);
+        ScrollView scroll=new ScrollView(this);scroll.addView(body);
+        sheet.setContentView(scroll);
+        Window w=sheet.getWindow();w.setBackgroundDrawableResource(android.R.color.transparent);
+        w.setGravity(Gravity.BOTTOM);sheet.show();
+        w.setLayout(-1,-2);
+    }
+    private void share(Note n){
+        Intent send=new Intent(Intent.ACTION_SEND).setType("audio/*").putExtra(Intent.EXTRA_STREAM,n.uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(Intent.createChooser(send,"Compartir audio"));
+    }
+    private AlertDialog.Builder dialog(){
+        return new AlertDialog.Builder(this,dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert);
+    }
+    private void rename(Note n){
+        AlertDialog.Builder builder=dialog();
+        EditText input=new EditText(builder.getContext());
+        input.setText(title(n));input.setSingleLine();input.selectAll();
+        builder.setTitle("Nombre en Nocturna").setView(input)
+            .setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{
+                String name=input.getText().toString().trim();
+                if(!name.isEmpty()){
+                    prefs.edit().putString("title"+n.key,name).apply();
+                    query="";refresh(n);
+                }
+            }).show();
+    }
+    private void remove(Note n){
+        boolean linked=n.date==0;
+        dialog().setTitle(linked?"¿Quitar de la biblioteca?":"¿Eliminar grabación?")
+            .setMessage("«"+title(n)+"»\n\n"+(linked?"Se quitarán el vínculo y el texto guardado. El archivo original se conserva.":
+                "Se borrarán definitivamente el audio y su transcripción del teléfono. Esta acción no se puede deshacer."))
+            .setNegativeButton("Cancelar",null).setPositiveButton(linked?"Quitar":"Eliminar",(d,w)->{
+                if(n.key.equals(working)){toast("Esperá a que termine la transcripción.");return;}
+                if(open!=null)release();
+                try{
+                    if(linked)getContentResolver().releasePersistableUriPermission(n.uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    else if(getContentResolver().delete(n.uri,null,null)!=1)throw new IllegalStateException();
+                    prefs.edit().remove(n.key).remove("title"+n.key).remove("star"+n.key).apply();
+                    toast(linked?"Vínculo quitado":"Grabación eliminada");
+                }catch(Exception e){toast("No se pudo quitar la nota. Revisá el acceso al archivo.");}
+                menu();
+            }).show();
     }
     private void pick(){
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*");
@@ -245,22 +361,9 @@ public class Main extends Activity {
         LinearLayout nav=box(page,true,0,0);
         action(nav,"‹  Notas",false,this::menu);
         Space space=new Space(this);nav.addView(space);grow(space);
-        action(nav,"Compartir",false,()->{
-            Intent send=new Intent(Intent.ACTION_SEND).setType("audio/*").putExtra(Intent.EXTRA_STREAM,n.uri)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send,"Compartir audio"));
-        });
+        more(nav,n);
         LinearLayout panel=box(page,false,surface,20);
-        text(panel,title(n),23,ink);
-        text(panel,"Cambiar título",15,accent).setOnClickListener(v->{
-            EditText input=new EditText(this);input.setText(title(n)); input.setSingleLine();
-            new AlertDialog.Builder(this).setTitle("Título de la nota").setView(input)
-                .setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{
-                    String name=input.getText().toString().trim();
-                    if(!name.isEmpty())prefs.edit().putString("title"+n.key,name).apply();
-                    detail(n,false);
-                }).show();
-        });
+        text(panel,title(n),23,ink).setOnLongClickListener(v->{options(n);return true;});
         wave=new Wave();
         panel.addView(wave,-1,dp(82));
         wave.setVisibility(View.GONE);
@@ -310,7 +413,32 @@ public class Main extends Activity {
         if(ready)player.seekTo(Math.max(0,Math.min(player.getDuration(),player.getCurrentPosition()+delta)));
     }
     private void failed(){release();clock.setText("Audio inaccesible. Volvé a vincularlo con Abrir audio.");}
+    private String sessionKey="";
+    private static boolean online;
+    private void web(Note n,LinearLayout panel){
+        AlertDialog.Builder builder=dialog();
+        EditText key=new EditText(builder.getContext());
+        key.setHint("Clave de API de Groq");key.setSingleLine();
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setSaveEnabled(false);key.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        key.setText(sessionKey);
+        AlertDialog confirm=builder.setTitle("Whisper Large V3 · Groq")
+            .setMessage("Se enviará el audio completo de «"+title(n)+"» a Groq para transcribirlo en español. El resultado reemplazará el texto actual solo si funciona.\n\nUsá una clave del plan gratuito con cupos. Un plan de pago puede generar cargos. La clave queda en memoria hasta salir con Atrás o tocar Olvidar clave.")
+            .setView(key)
+            .setNeutralButton("Obtener clave",(d,w)->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://console.groq.com/keys")));}
+                catch(Exception e){toast("Visitá console.groq.com/keys");}
+            }).setNegativeButton("Cancelar",null)
+            .setPositiveButton("Enviar",(d,w)->{
+                String token=key.getText().toString().trim();
+                if(!token.matches("[A-Za-z0-9_-]{12,256}")){toast("Ingresá una clave de Groq válida.");return;}
+                sessionKey=token;transcribe(n,panel,token);
+            }).create();
+        confirm.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        confirm.show();
+    }
     private void showText(LinearLayout panel,Note n){
+        currentTranscript=panel;
         panel.removeAllViews();
         text(panel,"Transcripción",22,ink);
         String saved=prefs.getString(n.key,null);
@@ -318,26 +446,34 @@ public class Main extends Activity {
             text(panel,saved,17,ink).setTextIsSelectable(true);
             action(panel,"Copiar texto",false,()->getSystemService(ClipboardManager.class)
                 .setPrimaryClip(ClipData.newPlainText("Nota",saved)));
-            text(panel,"Whisper puede equivocarse. Verificá el texto con el audio.",13,sub);
-        }else if(working!=null){
-            text(panel,working.equals(n.key)?"Transcribiendo en el teléfono…":"Transcribiendo otra nota…",16,sub);
-            panel.addView(new ProgressBar(this));
-        }else{
-            text(panel,"Whisper Tiny  ·  Español  ·  Sin conexión\nHasta 5 minutos. El procesamiento consume batería.",15,sub);
-            action(panel,"Transcribir",true,()->{
-                if(working!=null)return;
-                if(ready && player.getDuration()>302000){toast("Elegí un audio de hasta cinco minutos.");return;}
+        }
+        if(working!=null){
+            text(panel,working.equals(n.key)?(online?"Transcribiendo con Groq…":"Transcribiendo en el teléfono…"):"Transcribiendo otra nota…",16,sub);
+            panel.addView(new ProgressBar(this));return;
+        }
+        text(panel,"Whisper Large V3 · Requiere clave y envío del audio a Groq.",14,sub);
+        action(panel,saved==null?"Usar Groq en la web":"Mejorar con Groq",true,()->web(n,panel));
+        if(saved==null){
+            text(panel,"Whisper Tiny · Sin conexión, hasta 5 minutos.",14,sub);
+            action(panel,"Transcribir en el teléfono",false,()->transcribe(n,panel,null));
+        }
+        if(!sessionKey.isEmpty())text(panel,"Olvidar clave de Groq",15,accent).setOnClickListener(v->{sessionKey="";showText(panel,n);});
+    }
+    private void transcribe(Note n,LinearLayout panel,String token){
+        if(working!=null)return;
+        if(token==null && ready && player.getDuration()>302000){toast("Elegí un audio de hasta cinco minutos.");return;}
+        online=token!=null;
                 pause();working=n.key;showText(panel,n);
                 Context app=getApplicationContext();
                 new Thread(()->{
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
                     String error=null;
                     try{
-                        String result=Voice.transcribe(app,n.uri);
+                        String result=token==null?Voice.transcribe(app,n.uri):Cloud.transcribe(app,n.uri,token);
                         if(result.isEmpty())error="No se detectó voz.";
                         else prefs.edit().putString(n.key,result).apply();
                     }catch(Exception | LinkageError | OutOfMemoryError e){
-                        error="No se pudo transcribir. Revisá el formato y la duración.";
+                        error=e instanceof Cloud.Failure?e.getMessage():token!=null?"Revisá la conexión y el permiso de red.":"Revisá el formato y la duración.";
                     }
                     String message=error;
                     ui.post(()->{
@@ -347,9 +483,6 @@ public class Main extends Activity {
                         else if(!isDestroyed() && !night)menu();
                     });
                 },"Whisper").start();
-            });
-        }
-        currentTranscript=panel;
     }
     private LinearLayout currentTranscript;
     private void startNight(boolean on){
