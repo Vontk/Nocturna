@@ -1,5 +1,7 @@
 # Nocturna
 
+<img src="docs/oscuro.png" width="260" alt="Biblioteca en tema oscuro"> <img src="docs/nota.png" width="260" alt="Reproductor y transcripción">
+
 ## Instalación con Obtainium
 
 En **Añadir aplicación**, pegá `https://github.com/Vontk/Nocturna` y confirmá. Para instalar sin Obtainium, descargá [Nocturna.apk](https://github.com/Vontk/Nocturna/releases/latest/download/Nocturna.apk). Requiere Android 14 o posterior en ARM64.
