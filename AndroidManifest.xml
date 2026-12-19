@@ -1,12 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ar.noche.notas" android:versionCode="1" android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ar.noche.notas" android:versionCode="2" android:versionName="1.1">
  <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  <uses-permission android:name="android.permission.VIBRATE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
- <application android:enableOnBackInvokedCallback="true" android:label="Nocturna" android:icon="@drawable/luna" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
-  <activity android:name=".Main" android:exported="true" android:excludeFromRecents="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|uiMode">
+ <application android:enableOnBackInvokedCallback="true" android:label="Nocturna" android:icon="@mipmap/nocturna" android:roundIcon="@mipmap/nocturna" android:extractNativeLibs="false" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+  <activity android:name=".Main" android:exported="true" android:excludeFromRecents="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
   <service android:name=".Memo" android:foregroundServiceType="microphone" android:exported="false"/>
