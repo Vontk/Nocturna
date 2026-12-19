@@ -2,7 +2,15 @@
 
 ## Instalación con Obtainium
 
-En **Añadir aplicación**, pegá `https://github.com/Vontk/Nocturna` y confirmá. Para instalar sin Obtainium, descargá [Nocturna.apk](https://github.com/Vontk/Nocturna/releases/latest/download/Nocturna.apk). Requiere Android 14 o posterior.
+En **Añadir aplicación**, pegá `https://github.com/Vontk/Nocturna` y confirmá. Para instalar sin Obtainium, descargá [Nocturna.apk](https://github.com/Vontk/Nocturna/releases/latest/download/Nocturna.apk). Requiere Android 14 o posterior en ARM64.
+
+## Biblioteca y transcripción
+
+Actualizá sin desinstalar para mantener acceso a tus notas. En **Grabaciones**, tocá una fila para abrir el reproductor. Si falta un audio, tocá **Abrir audio** y elegí uno o varios archivos de Recordings/Nocturna. Se vinculan mediante el selector de Android y quedan en su ubicación original. Nocturna no pide acceso general a la música. El título nuevo es interno. Al compartir se envía el archivo con su nombre original.
+
+**Transcribir** usa [whisper.cpp](https://github.com/ggml-org/whisper.cpp) con el [modelo Tiny multilingüe Q5_1](https://huggingface.co/ggerganov/whisper.cpp) en español. El modelo ocupa unos 31 MiB y viene incluido para funcionar sin Internet. Se carga al pedir una transcripción y se libera al terminar. Procesa hasta cinco minutos con dos hilos. Mantené la app abierta mientras se genera el texto. Probá con voz clara. El ruido, los susurros y los silencios pueden causar omisiones o texto incorrecto.
+
+Los títulos y las transcripciones quedan en los datos privados de la aplicación hasta que los borres desde los ajustes de Android o desinstales. Eliminar el audio desde Archivos no borra la transcripción. La app solo comparte audio al usar Compartir y copia el texto al portapapeles al seleccionar Copiar texto.
 
 ## Uso
 
@@ -13,4 +21,9 @@ En Bajo consumo dejá la app al frente. Esperá al apagado automático o pulsá 
 Los M4A quedan en almacenamiento compartido, accesibles a otras apps con permiso de audio y pueden sobrevivir a la desinstalación. Nocturna no solicita Internet. El servicio de micrófono solo se inicia al pedir una nota. No hay sondeo ni bloqueo explícito de CPU.
 
 ## Compilación
-En Linux con JDK 17, Android SDK Platform 35 y Build Tools 35.0.0, definí JAVA_HOME y ANDROID_HOME. Definí KEYSTORE con la ruta a tu almacén de firma y KEYPASS con su contraseña, igual a la de la clave. Ejecutá bash build.sh. La clave original no se incluye. Con otra firma hace falta desinstalar la versión anterior.
+
+Usá Linux x86_64, JDK 17, Android SDK Platform 35, Build Tools 35.0.0, Android NDK r28 o posterior, CMake, Git, Make y curl. Definí JAVA_HOME, ANDROID_HOME y ANDROID_NDK_HOME. Ejecutá `bash native/build.sh` para crear la biblioteca ARM64. El script descarga la revisión fijada de whisper.cpp.
+
+Definí KEYSTORE con la ruta a tu almacén de firma y KEYPASS con su contraseña, igual a la de la clave. Ejecutá `bash build.sh`. El modelo se descarga al compilar y se comprueba con SHA-256. La clave original no se incluye. El APK incorpora las licencias MIT de Whisper y whisper.cpp en assets.
+
+La prueba de actualización en Android 15 usa un audio de prueba generado con eSpeak NG en español. El archivo de prueba queda fuera del APK.

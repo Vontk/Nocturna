@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 mkdir -p screenshots
-trap 'adb logcat -b crash -d' EXIT
+trap 'adb logcat -b crash -d; adb logcat -d -s MediaRecorder MediaProvider AudioRecord Nocturna | tail -45' EXIT
 adb shell getprop ro.product.cpu.abilist
 adb install -g anterior.apk
 open_app() {
@@ -17,7 +17,7 @@ tap() {
   position=$(python3 - "$1" "$2" <<'PY'
 import re,sys,xml.etree.ElementTree as ET
 for e in ET.parse('screenshots/'+sys.argv[1]+'.xml').iter('node'):
-    if sys.argv[2].lower() in e.get('text','').lower():
+    if e.get('text','').lower().startswith(sys.argv[2].lower()):
         a,b,c,d=map(int,re.findall(r'\d+',e.get('bounds')))
         print((a+c)//2,(b+d)//2)
         break
@@ -34,6 +34,7 @@ adb shell input tap 450 850
 sleep 4
 adb shell input tap 450 850
 sleep 2
+adb shell ls -la /sdcard/Recordings/Nocturna
 adb shell am force-stop ar.noche.notas
 # Use synthetic Spanish audio instead of the emulator's silent microphone.
 adb push tests/prueba.m4a /data/local/tmp/prueba.m4a
