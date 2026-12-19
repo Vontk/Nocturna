@@ -1,0 +1,37 @@
+#include <jni.h>
+#include <android/asset_manager_jni.h>
+#include <string>
+#include <memory>
+#include <whisper.h>
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_ar_noche_notas_Voice_recognize(JNIEnv* env, jclass, jobject assets, jfloatArray data, jint count) {
+    if (count <= 0 || count > env->GetArrayLength(data)) return nullptr;
+    std::unique_ptr<AAsset, decltype(&AAsset_close)> model(
+        AAssetManager_open(AAssetManager_fromJava(env, assets), "tiny.bin", AASSET_MODE_BUFFER), AAsset_close);
+    if (!model) return nullptr;
+    auto bytes = AAsset_getBuffer(model.get());
+    if (!bytes) return nullptr;
+    auto opt = whisper_context_default_params();
+    opt.use_gpu = false;
+    std::unique_ptr<whisper_context, decltype(&whisper_free)> ctx(
+        whisper_init_from_buffer_with_params(const_cast<void*>(bytes), AAsset_getLength(model.get()), opt), whisper_free);
+    if (!ctx) return nullptr;
+    auto p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+    p.n_threads = 2;
+    p.language = "es";
+    p.no_context = true;
+    p.print_progress = p.print_realtime = p.print_timestamps = p.print_special = false;
+    p.temperature_inc = 0;
+    jfloat *samples = env->GetFloatArrayElements(data, nullptr);
+    if (!samples) return nullptr;
+    int result = whisper_full(ctx.get(), p, samples, count);
+    env->ReleaseFloatArrayElements(data, samples, JNI_ABORT);
+    if (result) return nullptr;
+    std::string text;
+    for (int i=0; i<whisper_full_n_segments(ctx.get()); ++i)
+        text += whisper_full_get_segment_text(ctx.get(),i);
+    auto output = env->NewByteArray(text.size());
+    if (output) env->SetByteArrayRegion(output,0,text.size(),reinterpret_cast<const jbyte*>(text.data()));
+    return output;
+}

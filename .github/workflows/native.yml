@@ -1,0 +1,19 @@
+name: Whisper ARM64
+on:
+  workflow_dispatch:
+  push:
+    paths: ['native/**', '.github/workflows/native.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash native/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whisper-arm64
+          path: native/out/libnoche.so

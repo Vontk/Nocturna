@@ -5,3 +5,7 @@
 pass
 .env
 local.properties
+
+native/out/
+native/whisper.cpp/
+assets/tiny.bin
