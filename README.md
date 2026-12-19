@@ -1,6 +1,6 @@
 # Nocturna
 
-<img src="docs/oscuro.png" width="260" alt="Biblioteca en tema oscuro"> <img src="docs/nota.png" width="260" alt="Reproductor y transcripción">
+<img src="docs/oscuro.png" width="260" alt="Biblioteca en tema oscuro"> <img src="docs/opciones.png" width="260" alt="Opciones de una nota"> <img src="docs/nota.png" width="260" alt="Reproductor y transcripción">
 
 ## Instalación con Obtainium
 

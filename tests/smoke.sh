@@ -70,7 +70,7 @@ tap biblioteca '●'
 capture grabando
 tap grabando '■'
 capture guardado
-test "$(grep -o 'Nota 20' screenshots/guardado.xml | wc -l)" -ge 2
+test "$(grep -o 'text="Nota 20' screenshots/guardado.xml | wc -l)" -ge 2
 adb shell cmd uimode night yes
 sleep 2
 capture oscuro
@@ -93,4 +93,5 @@ tap opciones2 'Eliminar grabación'
 capture confirmar
 tap confirmar 'Eliminar'
 capture borrado
-test "$(grep -o 'Nota 20' screenshots/borrado.xml | wc -l)" -eq 1
+test "$(grep -o 'text="Nota 20' screenshots/borrado.xml | wc -l)" -eq 1
+! grep -q Prueba screenshots/borrado.xml
