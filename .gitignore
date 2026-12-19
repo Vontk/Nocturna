@@ -1,0 +1,7 @@
+*.idsig
+*.p12
+*.jks
+*.keystore
+pass
+.env
+local.properties

@@ -1,0 +1,26 @@
+name: Publicar APK
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verificar APK y publicar en GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha256sum -c SHA256SUMS
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs Nocturna.apk
+          "$tools/aapt" dump badging Nocturna.apk > "$RUNNER_TEMP/metadata"
+          grep -F "package: name='ar.noche.notas'" "$RUNNER_TEMP/metadata"
+          grep -F "versionName='${GITHUB_REF_NAME#v}'" "$RUNNER_TEMP/metadata"
+          gh release create "$GITHUB_REF_NAME" Nocturna.apk SHA256SUMS --verify-tag \
+            --title "Nocturna ${GITHUB_REF_NAME#v}" --notes-file RELEASE.md
