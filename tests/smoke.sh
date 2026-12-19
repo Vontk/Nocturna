@@ -3,6 +3,7 @@ set -eu
 mkdir -p screenshots
 trap 'adb logcat -b crash -d; adb logcat -d -s MediaRecorder MediaProvider AudioRecord Nocturna | tail -45' EXIT
 adb shell getprop ro.product.cpu.abilist
+adb shell settings put system screen_off_timeout 600000
 adb install -g anterior.apk
 open_app() {
   adb shell am start -W -n ar.noche.notas/.Main
@@ -45,8 +46,11 @@ capture inicio
 tap inicio 'Nota 20'
 capture nota
 tap nota 'Transcribir'
-sleep 25
-capture texto
+for attempt in {1..24}; do
+  sleep 5
+  capture texto
+  if ! grep -q "Transcribiendo" screenshots/texto.xml; then break; fi
+done
 adb shell pidof ar.noche.notas
 grep -q 'Copiar texto' screenshots/texto.xml
 adb shell input keyevent KEYCODE_BACK
