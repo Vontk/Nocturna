@@ -172,6 +172,26 @@ public class Main extends Activity {
         }
         menu();
     }
+    private class Wave extends View {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float[] bars;
+        private float fraction;
+        Wave(){super(Main.this);}
+        protected void onDraw(Canvas canvas){
+            if(bars==null)return;
+            float step=getWidth()/(float)bars.length, mid=getHeight()/2f;
+            paint.setStrokeWidth(step*.62f);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            for(int i=0;i<bars.length;i++){
+                float x=(i+.5f)*step;
+                float h=Math.max(1,(mid-step)*bars[i]);
+                paint.setColor(i<fraction*bars.length?accent:sub);
+                if(i>=fraction*bars.length)paint.setAlpha(135);
+                canvas.drawLine(x,mid-h,x,mid+h,paint);
+            }
+        }
+    }
+    private Wave wave;
     private Button play;
     private boolean ready;
     private final Runnable update=new Runnable(){
@@ -179,6 +199,8 @@ public class Main extends Activity {
             if(!ready || player==null)return;
             int pos=player.getCurrentPosition();
             progress.setProgress(pos);
+            wave.fraction=pos/(float)Math.max(1,player.getDuration());
+            wave.invalidate();
             clock.setText(time(pos)+"   /   "+time(player.getDuration()));
             if(player.isPlaying())ui.postDelayed(this,250);
         }
@@ -219,6 +241,22 @@ public class Main extends Activity {
                     if(!name.isEmpty())prefs.edit().putString("title"+n.key,name).apply();
                     detail(n,false);
                 }).show();
+        });
+        wave=new Wave();
+        panel.addView(wave,-1,dp(82));
+        wave.setVisibility(View.GONE);
+        int version=generation;
+        if(n.date!=0 && n.duration<=302000)disk.execute(()->{
+            try{
+                float[] bars=Voice.peaks(getApplicationContext(),n.uri);
+                ui.post(()->{
+                    if(version==generation && !isDestroyed()){
+                        wave.bars=bars;
+                        wave.setVisibility(View.VISIBLE);
+                        wave.invalidate();
+                    }
+                });
+            }catch(Exception ignored){}
         });
         clock=text(panel,"Preparando audio…",16,sub);
         progress=new SeekBar(this);progress.setContentDescription("Posición del audio");

@@ -35,13 +35,16 @@ sleep 4
 adb shell input tap 450 850
 sleep 2
 adb shell am force-stop ar.noche.notas
+# Use synthetic Spanish audio instead of the emulator's silent microphone.
+adb push tests/prueba.m4a /data/local/tmp/prueba.m4a
+adb shell 'for file in /sdcard/Recordings/Nocturna/*.m4a; do cat /data/local/tmp/prueba.m4a > "$file"; done'
 adb install -r -g Nocturna.apk
 open_app
 capture inicio
 tap inicio 'Nota 20'
 capture nota
 tap nota 'Transcribir'
-sleep 10
+sleep 25
 capture texto
 adb shell pidof ar.noche.notas
-grep -q 'Transcripción' screenshots/texto.xml
+grep -q 'Copiar texto' screenshots/texto.xml

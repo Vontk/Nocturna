@@ -1,5 +1,8 @@
-Notas de voz para Android 14 o superior. Elegí Bajo consumo para dejar que se apague la pantalla o Un toque para mantenerla negra y activa.
+## Biblioteca y transcripción local
 
-En Obtainium, agregá https://github.com/Vontk/Nocturna como fuente. Para instalar manualmente, descargá Nocturna.apk.
+- Buscá las notas guardadas por Nocturna en Grabaciones. Si te falta alguna, usá Abrir audio y seleccioná los archivos en Recordings/Nocturna.
+- Tocá una nota para escucharla, avanzar o retroceder cinco segundos, cambiar su título o compartir el audio.
+- Tocá Transcribir para generar y copiar el texto en español. Whisper Tiny funciona en el dispositivo, sin cuenta, conexión ni suscripción. Puede cometer errores, especialmente con susurros.
+- Interfaz con colores del sistema, tema claro y oscuro e ícono adaptativo y monocromático.
 
-Probá una grabación corta antes de usarla de noche. La versión inicial aún no se probó en un Pixel 10 con GrapheneOS.
+Actualizá sobre la versión anterior sin desinstalar. Requiere Android 14 o posterior y ARM64. El APK incluye el modelo. En Obtainium agregá https://github.com/Vontk/Nocturna.

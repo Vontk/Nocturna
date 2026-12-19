@@ -12,7 +12,7 @@ final class Voice {
     static native byte[] recognize(AssetManager assets, float[] pcm, int count);
     static String transcribe(Context c, Uri uri) throws Exception {
         System.loadLibrary("noche");
-        Voice voice = new Voice();
+        Voice voice = new Voice(true);
         voice.decode(c, uri);
         if (voice.count < 1600 || voice.peak < .001f) return "";
         byte[] result = recognize(c.getAssets(), voice.pcm, voice.count);
@@ -21,7 +21,19 @@ final class Voice {
     }
 
     // Mix down and average input samples over each 16 kHz output interval.
-    private final float[] pcm = new float[16000 * 302];
+    private final float[] pcm;
+    private Voice(boolean full){pcm = new float[full ? 16000 * 302 : 16000 * 302 / 80];}
+    static float[] peaks(Context c, Uri uri) throws IOException {
+        Voice v = new Voice(false);
+        v.decode(c,uri);
+        float[] bars = new float[72];
+        int blocks = (v.count+79)/80;
+        for(int i=0;i<blocks;i++){
+            int k=i*bars.length/blocks;
+            bars[k]=Math.max(bars[k],v.pcm[i]/Math.max(.001f,v.peak));
+        }
+        return bars;
+    }
     private int count, phase, frames;
     private float sum, peak;
     private void append(ByteBuffer b, MediaFormat format) throws IOException {
@@ -42,8 +54,10 @@ final class Voice {
                 float value = sum / frames;
                 peak = Math.max(peak, Math.abs(value));
                 do {
-                    if (count == pcm.length) throw new IOException("Duración excesiva");
-                    pcm[count++] = value;
+                    if (count == 16000 * 302) throw new IOException("Duración excesiva");
+                    if (pcm.length == 16000 * 302) pcm[count] = value;
+                    else pcm[count/80]=Math.max(pcm[count/80],Math.abs(value));
+                    count++;
                     phase -= rate;
                 } while (phase >= rate);
                 sum = 0;
