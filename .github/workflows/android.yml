@@ -10,6 +10,10 @@ jobs:
   package:
     uses: ./.github/workflows/restore.yml
   android:
+    strategy:
+      fail-fast: false
+      matrix:
+        quick: [1, 0]
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 24
@@ -32,9 +36,9 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: bash tests/smoke.sh
+          script: QUICK=${{ matrix.quick }} bash tests/smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pantallas
+          name: pantallas-${{ matrix.quick }}
           path: screenshots/

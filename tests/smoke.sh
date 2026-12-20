@@ -54,6 +54,13 @@ grep -q 'text="Reproducir"' screenshots/nota.xml
 grep -q '0:00   /' screenshots/nota.xml
 tap nota 'Transcribir'
 capture modos
+tap modos "En la web"
+capture permiso
+tap permiso "Cancelar"
+capture sinenvio
+grep -q "Reproducir" screenshots/sinenvio.xml
+tap sinenvio "Transcribir"
+capture modos
 tap modos 'Rápida'
 for attempt in {1..24}; do
   sleep 5
@@ -103,6 +110,7 @@ capture salto
 grep -q 'text="Reproducir"' screenshots/salto.xml
 tap salto 'Transcribir'
 capture elegir
+if [ "${QUICK:-0}" = 1 ]; then exit 0; fi
 tap elegir 'Mayor precisión'
 for attempt in {1..85}; do
   sleep 7

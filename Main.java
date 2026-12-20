@@ -122,7 +122,6 @@ public class Main extends Activity {
         return v;
     }
     private void space(LinearLayout b,int width,int height){b.addView(new Space(this),dp(width),dp(height));}
-    private void gap(LinearLayout b){Space s=new Space(this);b.addView(s);grow(s);}
     private void screen(){
         release(); generation++;liveHandler.removeCallbacksAndMessages(null);
         root=box(null,false,bg,0);
@@ -153,7 +152,7 @@ public class Main extends Activity {
         round(stop,0xffb3261e,36);stop.setTextColor(Color.WHITE);stop.setMinimumHeight(dp(68));
         liveHandler.post(new Runnable(){
             public void run(){
-                if(!isFinishing() && live.isAttachedToWindow() && !night){
+                if(!isFinishing() && !isDestroyed() && !night){
                     Memo m=Memo.active;
                     if(m!=null){
                         elapsed.setText(time(m.elapsed()));
@@ -512,16 +511,27 @@ public class Main extends Activity {
         if(ready)player.seekTo(Math.max(0,Math.min(player.getDuration(),player.getCurrentPosition()+delta)));
     }
     private void failed(){release();clock.setText("Audio inaccesible. Volvé a vincularlo con Abrir audio.");}
+    enum Method {TINY, TURBO, WEB}
     private static volatile String mode;
     private LinearLayout currentTranscript;
     private void choose(Note n,LinearLayout panel){
         pause();
         Sheet sheet=new Sheet("¿Cómo querés transcribir?");
-        text(sheet.body,"Español · Sin conexión · Hasta 5 minutos",14,sub);
+        text(sheet.body,"Español · Hasta 5 minutos",14,sub);
         if(prefs.contains(n.key))text(sheet.body,"El nuevo texto reemplazará el actual cuando termine.",14,sub);
         space(sheet.body,1,12);
-        sheet.item(R.drawable.ic_focus,"Mayor precisión","Whisper Large V3 Turbo. Recomendado para voz baja. Tarda más y usa más batería.",false,()->transcribe(n,panel,true));
-        sheet.item(R.drawable.ic_bolt,"Rápida","Whisper Tiny. Menor consumo para notas breves y voz clara.",false,()->transcribe(n,panel,false));
+        sheet.item(R.drawable.ic_focus,"Mayor precisión","Turbo · En el teléfono. Tarda más y usa más batería.",false,()->transcribe(n,panel,Method.TURBO));
+        sheet.item(R.drawable.ic_bolt,"Rápida","Tiny · En el teléfono. Para notas breves y voz clara.",false,()->transcribe(n,panel,Method.TINY));
+        sheet.item(R.drawable.ic_cloud,"En la web","NoteTakers · Sin clave. Envía el audio y tiene un límite diario.",false,()->{
+            dialog().setTitle("¿Enviar audio a NoteTakers?")
+                .setMessage("Se enviará una copia de «"+title(n)+"» por HTTPS a notetakers.vipresearch.ca, sin el título ni los metadatos del archivo. El servicio externo procesa tu voz. Para notas sensibles, elegí una opción local.\n\nHasta 10 pedidos diarios por IP. Si falla, se conserva el texto anterior.")
+                .setNegativeButton("Cancelar",null)
+                .setNeutralButton("Privacidad",(d,w)->{
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://notetakers.vipresearch.ca/privacy_policy.html")));}
+                    catch(ActivityNotFoundException e){toast("Visitá notetakers.vipresearch.ca/privacy_policy.html");}
+                })
+                .setPositiveButton("Enviar audio",(d,w)->transcribe(n,panel,Method.WEB)).show();
+        });
         sheet.show();
     }
     private void showText(LinearLayout panel,Note n){
@@ -546,20 +556,22 @@ public class Main extends Activity {
             TextView content=text(card,saved,17,ink);content.setLineSpacing(dp(4),1);content.setTextIsSelectable(true);
         }
     }
-    private void transcribe(Note n,LinearLayout panel,boolean precise){
+    private void transcribe(Note n,LinearLayout panel,Method method){
         if(working!=null)return;
         if(ready && player.getDuration()>302000){toast("Elegí un audio de hasta cinco minutos.");return;}
-        mode=precise?"Turbo":"Tiny";working=n.key;showText(panel,n);
+        mode=method==Method.WEB?"NoteTakers":method==Method.TURBO?"Turbo":"Tiny";working=n.key;showText(panel,n);
         Context app=getApplicationContext();
         new Thread(()->{
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             String error=null;
             try{
-                String result=Voice.transcribe(app,n.uri,precise);
+                String result=Voice.transcribe(app,n.uri,method);
                 if(result.isEmpty())error="No se detectó voz.";
                 else prefs.edit().putString(n.key,result).apply();
             }catch(Exception | LinkageError | OutOfMemoryError e){
-                error="No se pudo transcribir. Revisá la duración y el acceso al audio.";
+                error=e instanceof NoteTakers.Failure?e.getMessage():
+                    method==Method.WEB?"No se pudo usar la web. Revisá el permiso de red o elegí un modo local.":
+                    "No se pudo transcribir. Revisá la duración y el acceso al audio.";
             }
             String message=error;
             ui.post(()->{
@@ -624,6 +636,10 @@ public class Main extends Activity {
         getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
         menu();
     }
-    protected void onPause(){pause();super.onPause();}
+    protected void onPause(){pause();liveHandler.removeCallbacksAndMessages(null);super.onPause();}
+    protected void onResume(){
+        super.onResume();
+        if(!night && open==null && Memo.active!=null)menu();
+    }
     protected void onDestroy(){liveHandler.removeCallbacksAndMessages(null);unregisterReceiver(saved);release();timer.removeCallbacksAndMessages(null);super.onDestroy();}
 }
