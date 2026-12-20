@@ -414,7 +414,7 @@ public class Main extends Activity {
     }
     private void failed(){release();clock.setText("Audio inaccesible. Volvé a vincularlo con Abrir audio.");}
     private String sessionKey="";
-    private static boolean online;
+
     private void web(Note n,LinearLayout panel){
         AlertDialog.Builder builder=dialog();
         EditText key=new EditText(builder.getContext());
@@ -432,10 +432,53 @@ public class Main extends Activity {
             .setPositiveButton("Enviar",(d,w)->{
                 String token=key.getText().toString().trim();
                 if(!token.matches("[A-Za-z0-9_-]{12,256}")){toast("Ingresá una clave de Groq válida.");return;}
-                sessionKey=token;transcribe(n,panel,token);
+                sessionKey=token;transcribe(n,panel,Mode.GROQ,token);
             }).create();
         confirm.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         confirm.show();
+    }
+    private enum Mode { TINY, TURBO, DEMO, GROQ }
+    private static volatile String progressLabel;
+    private static volatile Thread download;
+    private void demo(Note n,LinearLayout panel){
+        dialog().setTitle("Whisper Large V3 · Sin clave")
+            .setMessage("Se enviará el archivo completo de «"+title(n)+"» a la demo pública hf-audio de Hugging Face. No envíes notas privadas. Nocturna no controla la conservación de los archivos en ese servicio.\n\nLa demo puede quedarse sin GPU o cuota. Si funciona, el nuevo texto reemplazará el anterior.")
+            .setNegativeButton("Cancelar",null)
+            .setPositiveButton("Enviar audio",(d,w)->transcribe(n,panel,Mode.DEMO,null)).show();
+    }
+    private void install(Note n,LinearLayout panel){
+        dialog().setTitle("Descargar Turbo · 574 MB")
+            .setMessage("Descargá Whisper Large V3 Turbo desde Hugging Face una sola vez. Tu audio queda en el teléfono. Usa más memoria, tiempo y batería que Tiny. Usá Wi-Fi y mantené abierta Nocturna. Después de descargarlo, tocá Usar Turbo para transcribir.")
+            .setNegativeButton("Cancelar",null)
+            .setPositiveButton("Descargar",(d,w)->{
+                if(working!=null)return;
+                working=n.key;
+                progressLabel="Descargando Turbo…";
+                Context app=getApplicationContext();
+                download=new Thread(()->{
+                    String msg="Turbo está disponible sin conexión.";
+                    try{
+                        Turbo.download(app,pct->{
+                            progressLabel="Descargando Turbo · "+pct+" %";
+                            ui.post(()->{
+                                if(open==n && !isDestroyed() && download!=null)showText(panel,n);
+                            });
+                        });
+                    }catch(InterruptedException e){msg="Descarga cancelada.";}
+                    catch(Exception e){msg="space".equals(e.getMessage())?"Liberá al menos 640 MB.":"No se completó la descarga. Revisá la conexión y el espacio.";
+                    }
+                    String message=msg;
+                    ui.post(()->{download=null;complete(app,message);});
+                },"Descargar Turbo");
+                showText(panel,n);
+                download.start();
+            }).show();
+    }
+    private void complete(Context app,String message){
+        working=null;
+        if(message!=null)Toast.makeText(app,message,Toast.LENGTH_LONG).show();
+        if(!isDestroyed() && open!=null)showText(currentTranscript,open);
+        else if(!isDestroyed() && !night)menu();
     }
     private void showText(LinearLayout panel,Note n){
         currentTranscript=panel;
@@ -448,41 +491,56 @@ public class Main extends Activity {
                 .setPrimaryClip(ClipData.newPlainText("Nota",saved)));
         }
         if(working!=null){
-            text(panel,working.equals(n.key)?(online?"Transcribiendo con Groq…":"Transcribiendo en el teléfono…"):"Transcribiendo otra nota…",16,sub);
-            panel.addView(new ProgressBar(this));return;
+            text(panel,working.equals(n.key)?progressLabel:"Procesando otra nota…",16,sub);
+            if(download!=null)action(panel,"Cancelar descarga",false,()->{
+                Thread task=download;if(task!=null)task.interrupt();
+            });
+            else panel.addView(new ProgressBar(this));
+            return;
         }
-        text(panel,"Whisper Large V3 · Requiere clave y envío del audio a Groq.",14,sub);
-        action(panel,saved==null?"Usar Groq en la web":"Mejorar con Groq",true,()->web(n,panel));
-        if(saved==null){
-            text(panel,"Whisper Tiny · Sin conexión, hasta 5 minutos.",14,sub);
-            action(panel,"Transcribir en el teléfono",false,()->transcribe(n,panel,null));
-        }
+        text(panel,"En el teléfono  ·  Español",15,accent);
+        if(saved==null)action(panel,"Transcribir con Tiny",false,()->transcribe(n,panel,Mode.TINY,null));
+        text(panel,"Large V3 Turbo prioriza precisión. Requiere más batería y puede tardar.",14,sub);
+        if(Turbo.ready(this)){
+            action(panel,"Usar Turbo",true,()->{
+                if(saved==null)transcribe(n,panel,Mode.TURBO,null);
+                else dialog().setTitle("¿Reemplazar el texto con Turbo?").setNegativeButton("Cancelar",null)
+                    .setPositiveButton("Transcribir",(d,w)->transcribe(n,panel,Mode.TURBO,null)).show();
+            });
+            text(panel,"Quitar modelo · 574 MB",15,accent).setOnClickListener(v->dialog()
+                .setTitle("¿Quitar Turbo del teléfono?").setMessage("Se conservarán tus audios y textos.")
+                .setNegativeButton("Cancelar",null).setPositiveButton("Quitar",(d,w)->{
+                    if(working==null && Turbo.file(this).delete())showText(panel,n);
+                }).show());
+        }else action(panel,"Descargar Turbo · 574 MB",false,()->install(n,panel));
+        text(panel,"En la web  ·  Se envía el audio",15,accent);
+        text(panel,"La demo de Hugging Face es gratuita y puede estar saturada.",14,sub);
+        action(panel,"Probar sin clave",false,()->demo(n,panel));
+        panel.addView(new Space(this),1,dp(8));
+        action(panel,"Groq con clave",false,()->web(n,panel));
         if(!sessionKey.isEmpty())text(panel,"Olvidar clave de Groq",15,accent).setOnClickListener(v->{sessionKey="";showText(panel,n);});
     }
-    private void transcribe(Note n,LinearLayout panel,String token){
+    private void transcribe(Note n,LinearLayout panel,Mode mode,String token){
         if(working!=null)return;
-        if(token==null && ready && player.getDuration()>302000){toast("Elegí un audio de hasta cinco minutos.");return;}
-        online=token!=null;
-                pause();working=n.key;showText(panel,n);
-                Context app=getApplicationContext();
-                new Thread(()->{
-                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
-                    String error=null;
-                    try{
-                        String result=token==null?Voice.transcribe(app,n.uri):Cloud.transcribe(app,n.uri,token);
-                        if(result.isEmpty())error="No se detectó voz.";
-                        else prefs.edit().putString(n.key,result).apply();
-                    }catch(Exception | LinkageError | OutOfMemoryError e){
-                        error=e instanceof Cloud.Failure?e.getMessage():token!=null?"Revisá la conexión y el permiso de red.":"Revisá el formato y la duración.";
-                    }
-                    String message=error;
-                    ui.post(()->{
-                        working=null;
-                        if(message!=null)Toast.makeText(app,message,Toast.LENGTH_LONG).show();
-                        if(!isDestroyed() && open!=null)showText(currentTranscript,open);
-                        else if(!isDestroyed() && !night)menu();
-                    });
-                },"Whisper").start();
+        boolean cloud=mode==Mode.DEMO || mode==Mode.GROQ;
+        if(!cloud && ready && player.getDuration()>302000){toast("Elegí un audio de hasta cinco minutos.");return;}
+        progressLabel=cloud?(mode==Mode.DEMO?"Esperando a Hugging Face…":"Transcribiendo con Groq…"):
+            (mode==Mode.TURBO?"Transcribiendo con Turbo…":"Transcribiendo con Tiny…");
+        pause();working=n.key;showText(panel,n);
+        Context app=getApplicationContext();
+        new Thread(()->{
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            String error=null;
+            try{
+                String result=cloud?Cloud.transcribe(app,n.uri,token):Voice.transcribe(app,n.uri,mode==Mode.TURBO);
+                if(result.isEmpty())error="No se detectó voz.";
+                else prefs.edit().putString(n.key,result).apply();
+            }catch(Exception | LinkageError | OutOfMemoryError e){
+                error=e instanceof Cloud.Failure?e.getMessage():cloud?"El servicio no respondió. Revisá el permiso de red.":"Revisá el formato, la duración y la memoria disponible.";
+            }
+            String message=error;
+            ui.post(()->complete(app,message));
+        },"Whisper").start();
     }
     private LinearLayout currentTranscript;
     private void startNight(boolean on){
