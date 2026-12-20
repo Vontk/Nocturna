@@ -1,0 +1,32 @@
+name: Restaurar APK firmado
+on:
+  workflow_call:
+jobs:
+  restore:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: |
+            assets/tiny.bin
+            assets/precise.bin
+          key: whisper-assets-v1
+      - name: Verificar ambos modelos y restaurar el APK
+        run: |
+          for attempt in 1 2 3; do python3 tools/package.py restore && break; sleep 5; done
+          sha256sum -c SHA256SUMS
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs Nocturna.apk > cert.txt
+          grep 'certificate SHA-256 digest: 4f8f4f36ffb093b161b3054b5e5bf99fdb2d83c71e2eb874906f92fa50603f66' cert.txt
+          "$tools/zipalign" -c -P 16 4 Nocturna.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: Nocturna.apk
+          compression-level: 0
+          retention-days: 1

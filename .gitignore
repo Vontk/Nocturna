@@ -9,3 +9,6 @@ local.properties
 native/out/
 native/whisper.cpp/
 assets/tiny.bin
+
+/Nocturna.apk
+assets/precise.bin

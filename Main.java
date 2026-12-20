@@ -21,9 +21,11 @@ import static android.Manifest.permission.*;
 
 public class Main extends Activity {
     private boolean night, continuous, dark, direct;
+    private static final String TEXT_READY="ar.noche.notas.TEXT_READY";
     private final BroadcastReceiver saved=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){
             if(!night && open==null)menu();
+            else if(open!=null && TEXT_READY.equals(i.getAction()))showText(currentTranscript,open);
         }
     };
     private long last;
@@ -50,7 +52,11 @@ public class Main extends Activity {
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        registerReceiver(saved,new IntentFilter(Memo.CHANGED),RECEIVER_NOT_EXPORTED);
+        IntentFilter events=new IntentFilter(Memo.CHANGED);events.addAction(TEXT_READY);
+        registerReceiver(saved,events,RECEIVER_NOT_EXPORTED);
+        // The previous optional download is now included in the APK.
+        new java.io.File(getNoBackupFilesDir(),"turbo.part").delete();
+        new java.io.File(getNoBackupFilesDir(),"large-v3-turbo-q5.bin").delete();
         prefs=getSharedPreferences("notes",MODE_PRIVATE);
         dark=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         bg=getColor(dark?android.R.color.system_neutral1_900:android.R.color.system_neutral1_50);
@@ -97,58 +103,109 @@ public class Main extends Activity {
         v.setOnClickListener(x->fn.run()); b.addView(v,b.getOrientation()==LinearLayout.VERTICAL?-1:-2,-2);
         return v;
     }
+    private LinearLayout root;
+    private ScrollView pane;
+    private final Handler liveHandler=new Handler(Looper.getMainLooper());
+    private android.graphics.drawable.Drawable glyph(int id,int color,int size){
+        android.graphics.drawable.Drawable d=getDrawable(id).mutate();
+        d.setTint(color); d.setBounds(0,0,dp(size),dp(size));return d;
+    }
+    private void leading(TextView button,int id,int color){
+        button.setCompoundDrawables(glyph(id,color,21),null,null,null);
+        button.setCompoundDrawablePadding(dp(9));
+    }
+    private ImageButton icon(LinearLayout b,int id,int color,String label,Runnable task){
+        ImageButton v=new ImageButton(this);
+        v.setImageDrawable(glyph(id,color,24));v.setContentDescription(label);
+        v.setBackgroundResource(android.R.color.transparent);
+        v.setOnClickListener(x->task.run());b.addView(v,dp(48),dp(48));
+        return v;
+    }
+    private void space(LinearLayout b,int width,int height){b.addView(new Space(this),dp(width),dp(height));}
+    private void gap(LinearLayout b){Space s=new Space(this);b.addView(s);grow(s);}
     private void screen(){
-        release(); generation++;
-        ScrollView pane=new ScrollView(this); pane.setBackgroundColor(bg);
-        page=box(null,false,0,18); pane.addView(page);
-        pane.setOnApplyWindowInsetsListener((v,w)->{
-            Insets i=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+        release(); generation++;liveHandler.removeCallbacksAndMessages(null);
+        root=box(null,false,bg,0);
+        root.setBackgroundColor(bg);
+        pane=new ScrollView(this);pane.setVerticalScrollBarEnabled(false);
+        root.addView(pane,new LinearLayout.LayoutParams(-1,0,1));
+        page=box(null,false,0,20);pane.addView(page);
+        root.setOnApplyWindowInsetsListener((v,w)->{
+            Insets i=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
             v.setPadding(i.left,i.top,i.right,i.bottom); return w;
         });
-        setContentView(pane);
+        setContentView(root);
         int bars=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         getWindow().getInsetsController().setSystemBarsAppearance(dark?0:bars,bars);
     }
+    private void showLive(){
+        LinearLayout live=box(page,false,surface,24);
+        live.setGravity(Gravity.CENTER_HORIZONTAL);
+        space(live,1,22);
+        text(live,"Grabando",22,ink);
+        TextView elapsed=text(live,"0:00",52,ink);
+        Wave meter=new Wave();meter.bars=new float[52];meter.fraction=1;
+        live.addView(meter,-1,dp(145));
+        text(live,"Guardado automático a los 5 minutos",14,sub);
+        space(live,1,22);
+        Button stop=action(live,"Detener y guardar",true,()->Memo.toggle(this));
+        leading(stop,R.drawable.ic_stop,Color.WHITE);
+        round(stop,0xffb3261e,36);stop.setTextColor(Color.WHITE);stop.setMinimumHeight(dp(68));
+        liveHandler.post(new Runnable(){
+            public void run(){
+                if(!isFinishing() && live.isAttachedToWindow() && !night){
+                    Memo m=Memo.active;
+                    if(m!=null){
+                        elapsed.setText(time(m.elapsed()));
+                        System.arraycopy(meter.bars,1,meter.bars,0,meter.bars.length-1);
+                        meter.bars[meter.bars.length-1]=m.level();meter.invalidate();
+                    }
+                    liveHandler.postDelayed(this,120);
+                }
+            }
+        });
+    }
     private void menu(){
-        currentTranscript=null; play=null; wave=null; progress=null; clock=null;
-        open=null; screen();
-        LinearLayout title=box(page,true,0,2);
-        grow(text(title,"Nocturna",34,ink));
-        if(Memo.active==null && !Memo.requested) action(title,"Abrir audio",false,this::pick);
-        if(Memo.active!=null || Memo.requested){
-            LinearLayout live=box(page,false,surface,20);
-            text(live,"Grabando nota",25,ink);
-            text(live,"Se guardará al llegar a cinco minutos.",15,sub);
-            Button stop=action(live,"■   Detener y guardar",true,()->Memo.toggle(this));
-            round(stop,0xffb3261e,34); stop.setTextColor(Color.WHITE);
-            return;
-        }
-        LinearLayout card=box(page,false,surface,17);
-        LinearLayout modes=box(card,true,0,0);
-        grow(action(modes,"Bajo consumo",true,()->startNight(false)));
-        modes.addView(new Space(this),dp(8),1);
-        grow(action(modes,"Un toque",false,()->startNight(true)));
-        text(card,"Un toque mantiene la pantalla negra y activa hasta 8 h. Puede impedir el bloqueo.",14,sub);
-        text(card,"Mantené pulsado para salir del modo nocturno.",15,ink);
-        LinearLayout heading=box(page,true,0,0);
-        grow(text(heading,"Grabaciones",24,ink));
-        Button record=action(heading,"●   Grabar",true,()->{direct=true;permissions();});
-        round(record,dark?0xffffb4ab:0xffb3261e,32);
-        record.setTextColor(dark?0xff690005:Color.WHITE);
-        LinearLayout list=box(page,false,0,0);
+        currentTranscript=null;play=null;wave=null;progress=null;clock=null;
+        open=null;screen();
+        LinearLayout title=box(page,true,0,0);
+        TextView heading=text(title,"Nocturna",32,ink);grow(heading);
+        heading.setLetterSpacing(-.035f);
+        if(Memo.active!=null || Memo.requested){showLive();return;}
+        ImageButton add=icon(title,R.drawable.ic_importfile,accent,"Abrir audio",this::pick);
+        round(add,tint,24);
+        LinearLayout field=box(page,true,surface,2);
+        round(field,surface,32);
+        space(field,16,1);
+        ImageView lens=new ImageView(this);lens.setImageDrawable(glyph(R.drawable.ic_search,sub,22));
+        field.addView(lens,dp(22),dp(22));
         EditText search=new EditText(this);
-        search.setSingleLine();search.setHint("Buscar en títulos y transcripciones");search.setTextSize(15);
-        search.setTextColor(ink);search.setHintTextColor(sub);round(search,tint,30);
-        search.setPadding(dp(18),0,dp(12),0);search.setText(query);
-        page.addView(search,page.indexOfChild(list),new LinearLayout.LayoutParams(-1,dp(50)));
+        search.setSingleLine();search.setHint("Buscar grabaciones");search.setTextSize(16);
+        search.setTextColor(ink);search.setHintTextColor(sub);search.setBackground(null);
+        search.setPadding(dp(12),0,0,0);search.setText(query);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        field.addView(search,new LinearLayout.LayoutParams(0,dp(52),1));
+        ImageButton clear=icon(field,R.drawable.ic_clear,sub,"Borrar búsqueda",()->search.setText(""));
+        clear.setVisibility(query.isEmpty()?View.INVISIBLE:View.VISIBLE);
         page.setFocusableInTouchMode(true);page.requestFocus();
+        LinearLayout list=box(page,false,0,0);
         search.addTextChangedListener(new android.text.TextWatcher(){
             public void afterTextChanged(android.text.Editable value){
+                clear.setVisibility(value.length()==0?View.INVISIBLE:View.VISIBLE);
                 query=value.toString().toLowerCase(Locale.ROOT);populate(list);
             }
             public void beforeTextChanged(CharSequence s,int i,int j,int k){}
             public void onTextChanged(CharSequence s,int i,int j,int k){}
         });
+        LinearLayout dock=box(null,true,0,0);
+        dock.setPadding(dp(20),dp(12),dp(20),dp(18));root.addView(dock,-1,-2);
+        Button nightButton=action(dock,"Noche",false,this::nightOptions);
+        leading(nightButton,R.drawable.ic_moon,ink);nightButton.setMinimumHeight(dp(66));grow(nightButton);
+        space(dock,12,0);
+        Button record=action(dock,"Grabar",true,()->{query="";direct=true;permissions();});
+        record.setTextSize(18);record.setTextColor(Color.WHITE);leading(record,R.drawable.ic_record,Color.WHITE);
+        record.setMinimumHeight(dp(66));round(record,0xffb82e3a,36);
+        record.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1.35f));
         text(list,"Buscando notas…",15,sub);
         int version=generation;
         disk.execute(()->{
@@ -191,26 +248,41 @@ public class Main extends Activity {
             String group=star?"Destacadas":n.date==0?"Vinculadas":
                 android.text.format.DateUtils.isToday(n.date)?"Hoy":
                 new SimpleDateFormat("d 'de' MMMM yyyy",new Locale("es","AR")).format(new Date(n.date));
-            if(!group.equals(previous))text(list,group,14,accent);
+            if(!group.equals(previous)){
+                TextView section=text(list,group,16,accent);
+                section.setPadding(dp(5),dp(13),0,dp(12));
+                section.setTypeface(Typeface.create("sans-serif-medium",0));
+            }
             previous=group;shown++;row(list,n);
         }
-        if(shown==0)text(list,query.isEmpty()?"Grabá tu primera nota o tocá Abrir audio para vincular archivos de Recordings/Nocturna.":"No hay coincidencias.",16,sub);
+        if(shown==0){
+            LinearLayout empty=box(list,false,0,16);
+            empty.setGravity(Gravity.CENTER_HORIZONTAL);
+            space(empty,1,36);
+            ImageView art=new ImageView(this);art.setImageResource(R.drawable.voice);
+            round(art,0xff494076,55);
+            empty.addView(art,dp(108),dp(108));
+            space(empty,1,16);
+            text(empty,query.isEmpty()?"Tu primera nota":"Sin coincidencias",24,ink);
+            TextView hint=text(empty,query.isEmpty()?"Tocá Grabar para empezar o elegí Noche para grabar a oscuras.":"Probá con otro título o una palabra del texto.",16,sub);
+            hint.setGravity(Gravity.CENTER);
+            if(query.isEmpty()){space(empty,1,14);action(empty,"Abrir audio",false,this::pick);}
+        }
     }
     private void more(LinearLayout b,Note n){
-        TextView dots=text(b,"⋮",28,ink);dots.setGravity(Gravity.CENTER);
-        dots.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(52)));
-        dots.setContentDescription("Opciones de "+title(n));
-        dots.setOnClickListener(v->options(n));
+        ImageButton dots=icon(b,R.drawable.ic_overflow,sub,"Opciones de "+title(n),()->options(n));
         dots.setOnLongClickListener(v->{options(n);return true;});
     }
     private void row(LinearLayout list,Note n){
         LinearLayout row=box(list,true,surface,12);
-        TextView triangle=text(row,"▶",16,accent);
-        triangle.setGravity(Gravity.CENTER);round(triangle,tint,22);
-        triangle.setLayoutParams(new LinearLayout.LayoutParams(dp(42),dp(42)));
+        boolean star=prefs.getBoolean("star"+n.key,false);
+        ImageView mark=new ImageView(this);
+        mark.setImageDrawable(glyph(star?R.drawable.ic_starred:R.drawable.ic_audio,accent,24));
+        mark.setPadding(dp(10),dp(10),dp(10),dp(10));
+        round(mark,tint,star?16:24);row.addView(mark,dp(46),dp(46));
         LinearLayout info=box(null,false,0,0); row.addView(info); grow(info);
         info.setPadding(dp(12),0,0,0);
-        TextView name=text(info,title(n),17,ink);name.setMaxLines(2);
+        TextView name=text(info,title(n),17,ink);name.setMaxLines(2);name.setTypeface(Typeface.create("sans-serif-medium",0));
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         String stamp=n.date==0?"Archivo vinculado":new SimpleDateFormat("HH:mm",Locale.ROOT).format(new Date(n.date));
         text(info,stamp+(n.duration>0?"   ·   "+time(n.duration):""),13,sub);
@@ -219,39 +291,60 @@ public class Main extends Activity {
             preview.setSingleLine();preview.setEllipsize(android.text.TextUtils.TruncateAt.END);
         }
         more(row,n);
-        row.setOnClickListener(v->detail(n,true));
+        row.setOnClickListener(v->detail(n));
         row.setOnLongClickListener(v->{options(n);return true;});
     }
-    private void refresh(Note n){if(open!=null)detail(n,false);else menu();}
-    private void options(Note n){
-        pause();
-        Dialog sheet=new Dialog(this);
-        sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout body=box(null,false,surface,22);
-        TextView heading=text(body,title(n),22,ink);heading.setMaxLines(2);
-        boolean star=prefs.getBoolean("star"+n.key,false);
-        String[] labels={"Cambiar nombre",star?"Quitar de destacadas":"Destacar","Compartir audio",
-            n.date==0?"Quitar de la biblioteca":"Eliminar grabación"};
-        for(int i=0;i<labels.length;i++){
-            int index=i;
-            TextView opt=text(body,labels[i],17,i==3?(dark?0xffffb4ab:0xffab211b):ink);
-            opt.setGravity(Gravity.CENTER_VERTICAL);opt.setMinHeight(dp(55));
-            opt.setOnClickListener(v->{
-                sheet.dismiss();
-                switch(index){
-                    case 0: rename(n);break;
-                    case 1:prefs.edit().putBoolean("star"+n.key,!star).apply();refresh(n);break;
-                    case 2:share(n);break;
-                    case 3:remove(n);break;
-                }
-            });
+    private void refresh(Note n){if(open!=null)detail(n);else menu();}
+    private class Sheet{
+        final Dialog window=new Dialog(Main.this);
+        final LinearLayout body=box(null,false,surface,20);
+        Sheet(String heading){
+            window.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            View handle=new View(Main.this);round(handle,tint,4);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(5));
+            lp.gravity=Gravity.CENTER_HORIZONTAL;lp.bottomMargin=dp(12);body.addView(handle,lp);
+            TextView h=text(body,heading,23,ink);h.setMaxLines(2);
+            h.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            space(body,1,12);
         }
-        action(body,"Cerrar",false,sheet::dismiss);
-        ScrollView scroll=new ScrollView(this);scroll.addView(body);
-        sheet.setContentView(scroll);
-        Window w=sheet.getWindow();w.setBackgroundDrawableResource(android.R.color.transparent);
-        w.setGravity(Gravity.BOTTOM);sheet.show();
-        w.setLayout(-1,-2);
+        void item(int id,String title,String detail,boolean danger,Runnable task){
+            LinearLayout row=box(body,true,bg,12);
+            round(row,bg,18);
+            int col=danger?(dark?0xffffb4ab:0xffae1e2f):accent;
+            ImageView icon=new ImageView(Main.this);
+            icon.setImageDrawable(glyph(id,col,24));row.addView(icon,dp(32),dp(32));
+            space(row,12,1);
+            LinearLayout info=box(null,false,0,0);row.addView(info);grow(info);
+            text(info,title,17,danger?col:ink).setTypeface(Typeface.create("sans-serif-medium",0));
+            if(detail!=null)text(info,detail,14,sub);
+            row.setOnClickListener(v->{window.dismiss();task.run();});
+        }
+        void show(){
+            action(body,"Cancelar",false,window::dismiss);
+            ScrollView scroll=new ScrollView(Main.this);scroll.addView(body);
+            window.setContentView(scroll);
+            Window w=window.getWindow();w.setBackgroundDrawableResource(android.R.color.transparent);
+            w.setGravity(Gravity.BOTTOM);window.show();w.setLayout(-1,-2);
+        }
+    }
+    private void nightOptions(){
+        Sheet sheet=new Sheet("Modo noche");
+        text(sheet.body,"Tocá para empezar o guardar. Mantené pulsado para salir.",15,sub);
+        space(sheet.body,1,14);
+        sheet.item(R.drawable.ic_moon,"Bajo consumo","Dejá que la pantalla se apague. Despertala antes de cada toque.",false,()->startNight(false));
+        sheet.item(R.drawable.ic_record,"Un toque","Pantalla negra activa hasta 8 h. Consume más y puede impedir el bloqueo.",false,()->startNight(true));
+        sheet.show();
+    }
+    private void options(Note n){
+        pause();Sheet sheet=new Sheet(title(n));
+        boolean star=prefs.getBoolean("star"+n.key,false);
+        sheet.item(R.drawable.ic_edit,"Cambiar nombre",null,false,()->rename(n));
+        sheet.item(star?R.drawable.ic_starred:R.drawable.ic_star,star?"Quitar de destacadas":"Destacar",null,false,()->{
+            prefs.edit().putBoolean("star"+n.key,!star).apply();refresh(n);
+        });
+        sheet.item(R.drawable.ic_share,"Compartir audio",null,false,()->share(n));
+        sheet.item(R.drawable.ic_trash,n.date==0?"Quitar de la biblioteca":"Eliminar grabación",null,true,()->remove(n));
+        sheet.show();
     }
     private void share(Note n){
         Intent send=new Intent(Intent.ACTION_SEND).setType("audio/*").putExtra(Intent.EXTRA_STREAM,n.uri)
@@ -315,13 +408,13 @@ public class Main extends Activity {
         protected void onDraw(Canvas canvas){
             if(bars==null)return;
             float step=getWidth()/(float)bars.length, mid=getHeight()/2f;
-            paint.setStrokeWidth(step*.62f);
+            paint.setStrokeWidth(step*.69f);
             paint.setStrokeCap(Paint.Cap.ROUND);
             for(int i=0;i<bars.length;i++){
                 float x=(i+.5f)*step;
                 float h=Math.max(1,(mid-step)*bars[i]);
-                paint.setColor(i<fraction*bars.length?accent:sub);
-                if(i>=fraction*bars.length)paint.setAlpha(135);
+                paint.setColor(accent);
+                if(i>=fraction*bars.length)paint.setAlpha(125);
                 canvas.drawLine(x,mid-h,x,mid+h,paint);
             }
         }
@@ -349,26 +442,30 @@ public class Main extends Activity {
     private void pause(){
         if(ready && player.isPlaying())player.pause();
         ui.removeCallbacks(update);
-        if(play!=null)play.setText("Reproducir");
+        if(play!=null){play.setText("Reproducir");leading(play,R.drawable.ic_play,onAccent);round(play,accent,36);}
     }
     private void toggle(){
         if(!ready)return;
         if(player.isPlaying()){pause();return;}
-        player.start(); play.setText("Pausa"); update.run();
+        player.start(); play.setText("Pausa");leading(play,R.drawable.ic_pause,onAccent);round(play,accent,18); update.run();
     }
-    private void detail(Note n,boolean autoplay){
+    private void detail(Note n){
         open=n; screen();
         LinearLayout nav=box(page,true,0,0);
-        action(nav,"‹  Notas",false,this::menu);
+        icon(nav,R.drawable.ic_back,ink,"Volver a grabaciones",this::menu);
         Space space=new Space(this);nav.addView(space);grow(space);
+        icon(nav,R.drawable.ic_share,ink,"Compartir audio",()->share(n));
         more(nav,n);
-        LinearLayout panel=box(page,false,surface,20);
-        text(panel,title(n),23,ink).setOnLongClickListener(v->{options(n);return true;});
+        TextView name=text(page,title(n),28,ink);
+        name.setLetterSpacing(-.025f);name.setOnLongClickListener(v->{options(n);return true;});
+        String date=n.date==0?"Archivo vinculado":new SimpleDateFormat("EEEE d 'de' MMMM · HH:mm",new Locale("es","AR")).format(new Date(n.date));
+        text(page,date,15,sub);space(page,1,20);
+        LinearLayout panel=box(page,false,surface,18);
         wave=new Wave();
-        panel.addView(wave,-1,dp(82));
+        panel.addView(wave,-1,dp(136));
         wave.setVisibility(View.GONE);
         int version=generation;
-        if(n.date!=0 && n.duration<=302000)disk.execute(()->{
+        if(n.duration<=302000)disk.execute(()->{
             try{
                 float[] bars=Voice.peaks(getApplicationContext(),n.uri);
                 ui.post(()->{
@@ -380,7 +477,7 @@ public class Main extends Activity {
                 });
             }catch(Exception ignored){}
         });
-        clock=text(panel,"Preparando audio…",16,sub);
+        clock=text(panel,"Preparando audio…",16,sub);clock.setGravity(Gravity.CENTER);
         progress=new SeekBar(this);progress.setContentDescription("Posición del audio");
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
         progress.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
@@ -393,157 +490,87 @@ public class Main extends Activity {
         LinearLayout controls=box(panel,true,0,0);
         Button back=action(controls,"−5 s",false,()->jump(-5000)); back.setMinWidth(0);back.setMinimumWidth(0);
         controls.addView(new Space(this),dp(6),1);
-        play=action(controls,"Reproducir",true,this::toggle);grow(play);
+        play=action(controls,"Reproducir",true,this::toggle);
+        leading(play,R.drawable.ic_play,onAccent);
+        play.setEnabled(false);play.setMinimumHeight(dp(70));grow(play);
         controls.addView(new Space(this),dp(6),1);
         Button next=action(controls,"+5 s",false,()->jump(5000)); next.setMinWidth(0);next.setMinimumWidth(0);
         player=new MediaPlayer();
         player.setOnPreparedListener(p->{
             if(p!=player)return;
             ready=true;progress.setMax(p.getDuration());update.run();
-            if(autoplay && hasWindowFocus())toggle();
+            play.setEnabled(true);
         });
         player.setOnCompletionListener(p->{if(p==player){pause();p.seekTo(0);}});
         player.setOnSeekCompleteListener(p->{if(p==player){ui.removeCallbacks(update);update.run();}});
         player.setOnErrorListener((p,w,x)->{if(p==player)failed();return true;});
         try{player.setDataSource(this,n.uri);player.prepareAsync();}catch(Exception e){failed();}
-        LinearLayout transcript=box(page,false,surface,20);
+        LinearLayout transcript=box(page,false,0,0);
         showText(transcript,n);
     }
     private void jump(int delta){
         if(ready)player.seekTo(Math.max(0,Math.min(player.getDuration(),player.getCurrentPosition()+delta)));
     }
     private void failed(){release();clock.setText("Audio inaccesible. Volvé a vincularlo con Abrir audio.");}
-    private String sessionKey="";
-
-    private void web(Note n,LinearLayout panel){
-        AlertDialog.Builder builder=dialog();
-        EditText key=new EditText(builder.getContext());
-        key.setHint("Clave de API de Groq");key.setSingleLine();
-        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        key.setSaveEnabled(false);key.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        key.setText(sessionKey);
-        AlertDialog confirm=builder.setTitle("Whisper Large V3 · Groq")
-            .setMessage("Se enviará el audio completo de «"+title(n)+"» a Groq para transcribirlo en español. El resultado reemplazará el texto actual solo si funciona.\n\nUsá una clave del plan gratuito con cupos. Un plan de pago puede generar cargos. La clave queda en memoria hasta salir con Atrás o tocar Olvidar clave.")
-            .setView(key)
-            .setNeutralButton("Obtener clave",(d,w)->{
-                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://console.groq.com/keys")));}
-                catch(Exception e){toast("Visitá console.groq.com/keys");}
-            }).setNegativeButton("Cancelar",null)
-            .setPositiveButton("Enviar",(d,w)->{
-                String token=key.getText().toString().trim();
-                if(!token.matches("[A-Za-z0-9_-]{12,256}")){toast("Ingresá una clave de Groq válida.");return;}
-                sessionKey=token;transcribe(n,panel,Mode.GROQ,token);
-            }).create();
-        confirm.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        confirm.show();
-    }
-    private enum Mode { TINY, TURBO, DEMO, GROQ }
-    private static volatile String progressLabel;
-    private static volatile Thread download;
-    private void demo(Note n,LinearLayout panel){
-        dialog().setTitle("Whisper Large V3 · Sin clave")
-            .setMessage("Se enviará el archivo completo de «"+title(n)+"» a la demo pública hf-audio de Hugging Face. No envíes notas privadas. Nocturna no controla la conservación de los archivos en ese servicio.\n\nLa demo puede quedarse sin GPU o cuota. Si funciona, el nuevo texto reemplazará el anterior.")
-            .setNegativeButton("Cancelar",null)
-            .setPositiveButton("Enviar audio",(d,w)->transcribe(n,panel,Mode.DEMO,null)).show();
-    }
-    private void install(Note n,LinearLayout panel){
-        dialog().setTitle("Descargar Turbo · 574 MB")
-            .setMessage("Descargá Whisper Large V3 Turbo desde Hugging Face una sola vez. Tu audio queda en el teléfono. Usa más memoria, tiempo y batería que Tiny. Usá Wi-Fi y mantené abierta Nocturna. Después de descargarlo, tocá Usar Turbo para transcribir.")
-            .setNegativeButton("Cancelar",null)
-            .setPositiveButton("Descargar",(d,w)->{
-                if(working!=null)return;
-                working=n.key;
-                progressLabel="Descargando Turbo…";
-                Context app=getApplicationContext();
-                download=new Thread(()->{
-                    String msg="Turbo está disponible sin conexión.";
-                    try{
-                        Turbo.download(app,pct->{
-                            progressLabel="Descargando Turbo · "+pct+" %";
-                            ui.post(()->{
-                                if(open==n && !isDestroyed() && download!=null)showText(panel,n);
-                            });
-                        });
-                    }catch(InterruptedException e){msg="Descarga cancelada.";}
-                    catch(Exception e){msg="space".equals(e.getMessage())?"Liberá al menos 640 MB.":"No se completó la descarga. Revisá la conexión y el espacio.";
-                    }
-                    String message=msg;
-                    ui.post(()->{download=null;complete(app,message);});
-                },"Descargar Turbo");
-                showText(panel,n);
-                download.start();
-            }).show();
-    }
-    private void complete(Context app,String message){
-        working=null;
-        if(message!=null)Toast.makeText(app,message,Toast.LENGTH_LONG).show();
-        if(!isDestroyed() && open!=null)showText(currentTranscript,open);
-        else if(!isDestroyed() && !night)menu();
+    private static volatile String mode;
+    private LinearLayout currentTranscript;
+    private void choose(Note n,LinearLayout panel){
+        pause();
+        Sheet sheet=new Sheet("¿Cómo querés transcribir?");
+        text(sheet.body,"Español · Sin conexión · Hasta 5 minutos",14,sub);
+        if(prefs.contains(n.key))text(sheet.body,"El nuevo texto reemplazará el actual cuando termine.",14,sub);
+        space(sheet.body,1,12);
+        sheet.item(R.drawable.ic_focus,"Mayor precisión","Whisper Large V3 Turbo. Recomendado para voz baja. Tarda más y usa más batería.",false,()->transcribe(n,panel,true));
+        sheet.item(R.drawable.ic_bolt,"Rápida","Whisper Tiny. Menor consumo para notas breves y voz clara.",false,()->transcribe(n,panel,false));
+        sheet.show();
     }
     private void showText(LinearLayout panel,Note n){
-        currentTranscript=panel;
-        panel.removeAllViews();
-        text(panel,"Transcripción",22,ink);
+        currentTranscript=panel;panel.removeAllViews();
         String saved=prefs.getString(n.key,null);
-        if(saved!=null){
-            text(panel,saved,17,ink).setTextIsSelectable(true);
-            action(panel,"Copiar texto",false,()->getSystemService(ClipboardManager.class)
-                .setPrimaryClip(ClipData.newPlainText("Nota",saved)));
-        }
         if(working!=null){
-            text(panel,working.equals(n.key)?progressLabel:"Procesando otra nota…",16,sub);
-            if(download!=null)action(panel,"Cancelar descarga",false,()->{
-                Thread task=download;if(task!=null)task.interrupt();
-            });
-            else panel.addView(new ProgressBar(this));
-            return;
+            LinearLayout state=box(panel,true,tint,14);
+            state.addView(new ProgressBar(this),dp(30),dp(30));space(state,12,1);
+            text(state,working.equals(n.key)?"Transcribiendo · "+mode:"Transcribiendo otra nota…",16,ink);
+        }else{
+            Button transcribe=action(panel,"Transcribir",true,()->choose(n,panel));
+            transcribe.setMinimumHeight(dp(58));
+            leading(transcribe,R.drawable.ic_textnote,onAccent);
         }
-        text(panel,"En el teléfono  ·  Español",15,accent);
-        if(saved==null)action(panel,"Transcribir con Tiny",false,()->transcribe(n,panel,Mode.TINY,null));
-        text(panel,"Large V3 Turbo prioriza precisión. Requiere más batería y puede tardar.",14,sub);
-        if(Turbo.ready(this)){
-            action(panel,"Usar Turbo",true,()->{
-                if(saved==null)transcribe(n,panel,Mode.TURBO,null);
-                else dialog().setTitle("¿Reemplazar el texto con Turbo?").setNegativeButton("Cancelar",null)
-                    .setPositiveButton("Transcribir",(d,w)->transcribe(n,panel,Mode.TURBO,null)).show();
-            });
-            text(panel,"Quitar modelo · 574 MB",15,accent).setOnClickListener(v->dialog()
-                .setTitle("¿Quitar Turbo del teléfono?").setMessage("Se conservarán tus audios y textos.")
-                .setNegativeButton("Cancelar",null).setPositiveButton("Quitar",(d,w)->{
-                    if(working==null && Turbo.file(this).delete())showText(panel,n);
-                }).show());
-        }else action(panel,"Descargar Turbo · 574 MB",false,()->install(n,panel));
-        text(panel,"En la web  ·  Se envía el audio",15,accent);
-        text(panel,"La demo de Hugging Face es gratuita y puede estar saturada.",14,sub);
-        action(panel,"Probar sin clave",false,()->demo(n,panel));
-        panel.addView(new Space(this),1,dp(8));
-        action(panel,"Groq con clave",false,()->web(n,panel));
-        if(!sessionKey.isEmpty())text(panel,"Olvidar clave de Groq",15,accent).setOnClickListener(v->{sessionKey="";showText(panel,n);});
+        if(saved!=null){
+            space(panel,1,16);
+            LinearLayout card=box(panel,false,surface,18);
+            LinearLayout row=box(card,true,0,0);
+            grow(text(row,"Transcripción",20,ink));
+            icon(row,R.drawable.ic_copytext,accent,"Copiar texto",()->getSystemService(ClipboardManager.class)
+                .setPrimaryClip(ClipData.newPlainText("Nota",saved)));
+            TextView content=text(card,saved,17,ink);content.setLineSpacing(dp(4),1);content.setTextIsSelectable(true);
+        }
     }
-    private void transcribe(Note n,LinearLayout panel,Mode mode,String token){
+    private void transcribe(Note n,LinearLayout panel,boolean precise){
         if(working!=null)return;
-        boolean cloud=mode==Mode.DEMO || mode==Mode.GROQ;
-        if(!cloud && ready && player.getDuration()>302000){toast("Elegí un audio de hasta cinco minutos.");return;}
-        progressLabel=cloud?(mode==Mode.DEMO?"Esperando a Hugging Face…":"Transcribiendo con Groq…"):
-            (mode==Mode.TURBO?"Transcribiendo con Turbo…":"Transcribiendo con Tiny…");
-        pause();working=n.key;showText(panel,n);
+        if(ready && player.getDuration()>302000){toast("Elegí un audio de hasta cinco minutos.");return;}
+        mode=precise?"Turbo":"Tiny";working=n.key;showText(panel,n);
         Context app=getApplicationContext();
         new Thread(()->{
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             String error=null;
             try{
-                String result=cloud?Cloud.transcribe(app,n.uri,token):Voice.transcribe(app,n.uri,mode==Mode.TURBO);
+                String result=Voice.transcribe(app,n.uri,precise);
                 if(result.isEmpty())error="No se detectó voz.";
                 else prefs.edit().putString(n.key,result).apply();
             }catch(Exception | LinkageError | OutOfMemoryError e){
-                error=e instanceof Cloud.Failure?e.getMessage():cloud?"El servicio no respondió. Revisá el permiso de red.":"Revisá el formato, la duración y la memoria disponible.";
+                error="No se pudo transcribir. Revisá la duración y el acceso al audio.";
             }
             String message=error;
-            ui.post(()->complete(app,message));
+            ui.post(()->{
+                working=null;
+                if(message!=null)Toast.makeText(app,message,Toast.LENGTH_LONG).show();
+                app.sendBroadcast(new Intent(TEXT_READY).setPackage(app.getPackageName()));
+            });
         },"Whisper").start();
     }
-    private LinearLayout currentTranscript;
     private void startNight(boolean on){
+        query="";
         continuous=on; direct=false; permissions();
     }
     private void permissions(){
@@ -598,5 +625,5 @@ public class Main extends Activity {
         menu();
     }
     protected void onPause(){pause();super.onPause();}
-    protected void onDestroy(){unregisterReceiver(saved);release();timer.removeCallbacksAndMessages(null);super.onDestroy();}
+    protected void onDestroy(){liveHandler.removeCallbacksAndMessages(null);unregisterReceiver(saved);release();timer.removeCallbacksAndMessages(null);super.onDestroy();}
 }

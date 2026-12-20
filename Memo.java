@@ -20,6 +20,13 @@ public class Memo extends Service {
     private boolean started, closing, limitReached;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
+    private long began;
+    long elapsed(){return started?SystemClock.elapsedRealtime()-began:0;}
+    float level(){
+        if(!started || recorder==null)return 0;
+        try{return (float)Math.sqrt(recorder.getMaxAmplitude()/32768f);}
+        catch(IllegalStateException e){return 0;}
+    }
     static void buzz(Context c, long... times) {
         c.getSystemService(Vibrator.class).vibrate(VibrationEffect.createWaveform(times,-1));
     }
@@ -82,6 +89,7 @@ public class Memo extends Service {
             handler.postDelayed(()->{
                 try {
                     recorder.start();
+                    began=SystemClock.elapsedRealtime();
                     started=true;
                 } catch(RuntimeException e) { finishNote(false); }
             },160);

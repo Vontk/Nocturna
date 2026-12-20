@@ -5,12 +5,18 @@ on:
 permissions:
   contents: write
 jobs:
+  package:
+    uses: ./.github/workflows/restore.yml
   release:
+    needs: package
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
       - name: Verificar APK y publicar en GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,25 +1,33 @@
 name: Probar Android
 on:
   push:
-    paths: ['Nocturna.apk', 'tests/**', '.github/workflows/android.yml']
+    branches-ignore: ['main']
+    paths: ['tools/**', 'SHA256SUMS', 'tests/**', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  package:
+    uses: ./.github/workflows/restore.yml
   android:
+    needs: package
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
       - run: |
           sudo chmod 666 /dev/kvm
           git show v1.0:Nocturna.apk > anterior.apk
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35
+          ram-size: 6144M
           arch: x86_64
           target: google_apis
           profile: pixel_6

@@ -50,12 +50,11 @@ open_app
 capture inicio
 tap inicio 'Nota 20'
 capture nota
-if ! grep -q 'Transcribir con Tiny' screenshots/nota.xml; then
-  adb shell input swipe 540 1700 540 500
-  sleep 1
-  capture nota
-fi
+grep -q 'text="Reproducir"' screenshots/nota.xml
+grep -q '0:00   /' screenshots/nota.xml
 tap nota 'Transcribir'
+capture modos
+tap modos 'Rápida'
 for attempt in {1..24}; do
   sleep 5
   capture texto
@@ -66,9 +65,9 @@ grep -q 'Copiar texto' screenshots/texto.xml
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 capture biblioteca
-tap biblioteca '●'
+tap biblioteca 'Grabar'
 capture grabando
-tap grabando '■'
+tap grabando 'Detener y guardar'
 capture guardado
 test "$(grep -o 'text="Nota 20' screenshots/guardado.xml | wc -l)" -ge 2
 adb shell cmd uimode night yes
@@ -96,15 +95,30 @@ capture borrado
 test "$(grep -o 'text="Nota 20' screenshots/borrado.xml | wc -l)" -eq 1
 ! grep -q Prueba screenshots/borrado.xml
 tap borrado 'Nota 20'
-adb shell input swipe 500 1700 500 420
+capture reabierta
+grep -q 'text="Reproducir"' screenshots/reabierta.xml
+grep -q '0:00   /' screenshots/reabierta.xml
+tap reabierta '+5 s'
+capture salto
+grep -q 'text="Reproducir"' screenshots/salto.xml
+tap salto 'Transcribir'
+capture elegir
+tap elegir 'Mayor precisión'
+for attempt in {1..85}; do
+  sleep 7
+  capture turbo
+  if grep -q "Copiar texto" screenshots/turbo.xml && ! grep -q "Transcribiendo" screenshots/turbo.xml; then break; fi
+done
+grep -qi 'lunes' screenshots/turbo.xml
+grep -q 'Copiar texto' screenshots/turbo.xml
+grep -q 'text="Reproducir"' screenshots/turbo.xml
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+capture final
+tap final 'Noche'
+capture noche
+tap noche 'Un toque'
+adb shell input swipe 450 850 450 850 1000
 sleep 1
-capture modelos
-tap modelos 'Descargar Turbo'
-capture descarga
-tap descarga 'Cancelar'
-capture modos
-tap modos 'Probar sin clave'
-capture aviso
-tap aviso 'Cancelar'
-capture privado
-grep -q 'Copiar texto' screenshots/privado.xml
+capture salida
+grep -q 'Grabar' screenshots/salida.xml

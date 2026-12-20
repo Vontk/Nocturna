@@ -9,13 +9,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 final class Voice {
-    static native byte[] recognize(AssetManager assets, float[] pcm, int count, String model);
+    static native byte[] recognize(AssetManager assets, float[] pcm, int count, boolean precise);
     static String transcribe(Context c, Uri uri, boolean turbo) throws Exception {
         System.loadLibrary("noche");
         Voice voice = new Voice(true);
         voice.decode(c, uri);
         if (voice.count < 1600 || voice.peak < .001f) return "";
-        byte[] result = recognize(c.getAssets(), voice.pcm, voice.count, turbo?Turbo.file(c).getAbsolutePath():null);
+        byte[] result = recognize(c.getAssets(), voice.pcm, voice.count, turbo);
         if (result == null) throw new IOException();
         return new String(result, StandardCharsets.UTF_8).trim();
     }
