@@ -1,12 +1,8 @@
-## Tu biblioteca, más fácil de organizar
+## Transcribir sin cuenta
 
-Mantené pulsada una nota o tocá ⋮ para cambiarle el nombre, destacarla, compartirla o eliminarla. El borrado pide confirmación y elimina el archivo y su texto. Quitar un audio vinculado conserva el original.
+- **Descargar Turbo** instala Whisper Large V3 Turbo en el teléfono (574 MB). Requiere Internet solo para descargarlo. Después tocá **Usar Turbo** en una nota. Ajustamos el procesamiento para notas cortas. Usa más memoria y batería que Tiny.
+- **Transcribir con Tiny** sigue disponible sin descargar nada.
+- **Probar sin clave** permite solicitar una transcripción a la demo pública de Hugging Face. Es experimental. En las pruebas no hubo GPU disponible. Usá Turbo para notas privadas o cuando la demo esté saturada.
+- Groq sigue disponible si ya tenés clave y acceso al servicio.
 
-Buscá en títulos y transcripciones. Las destacadas aparecen primero y el resto se agrupa por fecha.
-
-## Transcripción a elección
-
-- **En el teléfono** sigue funcionando sin conexión con Whisper Tiny.
-- **Usar Groq en la web** envía solo la nota que confirmes a Whisper Large V3. Requiere acceso a la red y [una clave personal de Groq](https://console.groq.com/keys). El plan gratuito tiene [límites](https://console.groq.com/docs/rate-limits). Si ya tenés texto, elegí **Mejorar con Groq**.
-
-Actualizá desde Obtainium sin desinstalar. La versión 1.2 incorpora el permiso de Internet. No sube notas automáticamente.
+Cada envío web requiere confirmación. El texto anterior se conserva si falla el pedido. Actualizá desde Obtainium sin desinstalar.

@@ -50,7 +50,7 @@ open_app
 capture inicio
 tap inicio 'Nota 20'
 capture nota
-if ! grep -q 'Transcribir en el teléfono' screenshots/nota.xml; then
+if ! grep -q 'Transcribir con Tiny' screenshots/nota.xml; then
   adb shell input swipe 540 1700 540 500
   sleep 1
   capture nota
@@ -95,3 +95,16 @@ tap confirmar 'Eliminar'
 capture borrado
 test "$(grep -o 'text="Nota 20' screenshots/borrado.xml | wc -l)" -eq 1
 ! grep -q Prueba screenshots/borrado.xml
+tap borrado 'Nota 20'
+adb shell input swipe 500 1700 500 420
+sleep 1
+capture modelos
+tap modelos 'Descargar Turbo'
+capture descarga
+tap descarga 'Cancelar'
+capture modos
+tap modos 'Probar sin clave'
+capture aviso
+tap aviso 'Cancelar'
+capture privado
+grep -q 'Copiar texto' screenshots/privado.xml
