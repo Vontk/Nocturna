@@ -5,20 +5,27 @@
 #include <whisper.h>
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_ar_noche_notas_Voice_recognize(JNIEnv* env, jclass, jobject assets, jfloatArray data, jint count) {
+Java_ar_noche_notas_Voice_recognize(JNIEnv* env, jclass, jobject assets, jfloatArray data, jint count, jstring local) {
     if (count <= 0 || count > env->GetArrayLength(data)) return nullptr;
-    std::unique_ptr<AAsset, decltype(&AAsset_close)> model(
-        AAssetManager_open(AAssetManager_fromJava(env, assets), "tiny.bin", AASSET_MODE_BUFFER), AAsset_close);
-    if (!model) return nullptr;
-    auto bytes = AAsset_getBuffer(model.get());
-    if (!bytes) return nullptr;
     auto opt = whisper_context_default_params();
     opt.use_gpu = false;
-    std::unique_ptr<whisper_context, decltype(&whisper_free)> ctx(
-        whisper_init_from_buffer_with_params(const_cast<void*>(bytes), AAsset_getLength(model.get()), opt), whisper_free);
+    std::unique_ptr<whisper_context, decltype(&whisper_free)> ctx(nullptr,whisper_free);
+    if (local) {
+        const char *path = env->GetStringUTFChars(local, nullptr);
+        if (!path) return nullptr;
+        ctx.reset(whisper_init_from_file_with_params(path,opt));
+        env->ReleaseStringUTFChars(local,path);
+    } else {
+        std::unique_ptr<AAsset, decltype(&AAsset_close)> model(
+            AAssetManager_open(AAssetManager_fromJava(env, assets), "tiny.bin", AASSET_MODE_BUFFER), AAsset_close);
+        if (!model) return nullptr;
+        auto bytes = AAsset_getBuffer(model.get());
+        if (!bytes) return nullptr;
+        ctx.reset(whisper_init_from_buffer_with_params(const_cast<void*>(bytes), AAsset_getLength(model.get()), opt));
+    }
     if (!ctx) return nullptr;
     auto p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-    p.n_threads = 2;
+    p.n_threads = local ? 4 : 2;
     p.language = "es";
     p.no_context = true;
     p.print_progress = p.print_realtime = p.print_timestamps = p.print_special = false;
