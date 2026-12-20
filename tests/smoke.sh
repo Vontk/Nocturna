@@ -27,6 +27,12 @@ else: raise SystemExit('No se encontró '+sys.argv[2])
 PY
 )
   if [ "${3:-}" = long ]; then adb shell input swipe $position $position 900; else adb shell input tap $position; fi
+  # uiautomator waits for idle. A short recording would finish before its XML dump.
+  if [ "${3:-}" = playback ]; then
+    sleep 1.6
+    adb exec-out screencap -p >screenshots/reproduciendo.png
+    adb shell input tap $position
+  fi
   sleep 2
 }
 open_app
@@ -52,12 +58,10 @@ tap inicio 'Nota de las'
 capture nota
 grep -q 'text="Reproducir"' screenshots/nota.xml
 grep -q '0:00   /' screenshots/nota.xml
-tap nota 'Reproducir'
-capture reproduciendo
-grep -q 'text="Pausa"' screenshots/reproduciendo.xml
-tap reproduciendo 'Pausa'
+tap nota 'Reproducir' playback
 capture manual
 grep -q 'text="Reproducir"' screenshots/manual.xml
+grep -Eq '0:0[1-5]   /' screenshots/manual.xml
 tap manual 'Transcribir'
 capture modos
 tap modos "En la web"
