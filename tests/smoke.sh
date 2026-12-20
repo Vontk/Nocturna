@@ -48,11 +48,17 @@ adb shell 'for file in /sdcard/Recordings/Nocturna/*.m4a; do cat /data/local/tmp
 adb install -r -g Nocturna.apk
 open_app
 capture inicio
-tap inicio 'Nota 20'
+tap inicio 'Nota de las'
 capture nota
 grep -q 'text="Reproducir"' screenshots/nota.xml
 grep -q '0:00   /' screenshots/nota.xml
-tap nota 'Transcribir'
+tap nota 'Reproducir'
+capture reproduciendo
+grep -q 'text="Pausa"' screenshots/reproduciendo.xml
+tap reproduciendo 'Pausa'
+capture manual
+grep -q 'text="Reproducir"' screenshots/manual.xml
+tap manual 'Transcribir'
 capture modos
 tap modos "En la web"
 capture permiso
@@ -76,15 +82,15 @@ tap biblioteca 'Grabar'
 capture grabando
 tap grabando 'Detener y guardar'
 capture guardado
-test "$(grep -o 'text="Nota 20' screenshots/guardado.xml | wc -l)" -ge 2
+test "$(grep -o 'text="Nota de las' screenshots/guardado.xml | wc -l)" -ge 2
 adb shell cmd uimode night yes
 sleep 2
 capture oscuro
-tap oscuro 'Nota 20' long
+tap oscuro 'Nota de las' long
 capture opciones
 tap opciones 'Cambiar nombre'
 capture nombre
-tap nombre 'Nota 20'
+tap nombre 'Nota de las'
 adb shell input keyevent KEYCODE_MOVE_END
 adb shell input text Prueba
 adb shell input keyevent KEYCODE_BACK
@@ -93,15 +99,15 @@ capture cambiar
 tap cambiar 'Guardar'
 capture editado
 grep -q Prueba screenshots/editado.xml
-tap editado 'Nota 20' long
+tap editado 'Nota de las' long
 capture opciones2
 tap opciones2 'Eliminar grabación'
 capture confirmar
 tap confirmar 'Eliminar'
 capture borrado
-test "$(grep -o 'text="Nota 20' screenshots/borrado.xml | wc -l)" -eq 1
+test "$(grep -o 'text="Nota de las' screenshots/borrado.xml | wc -l)" -eq 1
 ! grep -q Prueba screenshots/borrado.xml
-tap borrado 'Nota 20'
+tap borrado 'Nota de las'
 capture reabierta
 grep -q 'text="Reproducir"' screenshots/reabierta.xml
 grep -q '0:00   /' screenshots/reabierta.xml

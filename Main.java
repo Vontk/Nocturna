@@ -110,9 +110,21 @@ public class Main extends Activity {
         android.graphics.drawable.Drawable d=getDrawable(id).mutate();
         d.setTint(color); d.setBounds(0,0,dp(size),dp(size));return d;
     }
+    private void centerLabel(TextView button){
+        if(button.getWidth()==0)return;
+        float label=button.getPaint().measureText(button.getText().toString());
+        int pad=Math.max(dp(10),(int)((button.getWidth()-label-dp(32))/2));
+        if(button.getPaddingLeft()!=pad)
+            button.setPadding(pad,button.getPaddingTop(),pad,button.getPaddingBottom());
+    }
     private void leading(TextView button,int id,int color){
         button.setCompoundDrawables(glyph(id,color,21),null,null,null);
         button.setCompoundDrawablePadding(dp(9));
+        if(button.getTag()==null){
+            button.setTag("withIcon");
+            button.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->centerLabel(button));
+        }
+        centerLabel(button);
     }
     private ImageButton icon(LinearLayout b,int id,int color,String label,Runnable task){
         ImageButton v=new ImageButton(this);
@@ -141,11 +153,11 @@ public class Main extends Activity {
         LinearLayout live=box(page,false,surface,24);
         live.setGravity(Gravity.CENTER_HORIZONTAL);
         space(live,1,22);
-        text(live,"Grabando",22,ink);
-        TextView elapsed=text(live,"0:00",52,ink);
+        text(live,"Grabando",22,ink).setGravity(Gravity.CENTER);
+        TextView elapsed=text(live,"0:00",52,ink);elapsed.setGravity(Gravity.CENTER);
         Wave meter=new Wave();meter.bars=new float[52];meter.fraction=1;
         live.addView(meter,-1,dp(145));
-        text(live,"Guardado automático a los 5 minutos",14,sub);
+        text(live,"Guardado automático a los 5 minutos",14,sub).setGravity(Gravity.CENTER);
         space(live,1,22);
         Button stop=action(live,"Detener y guardar",true,()->Memo.toggle(this));
         leading(stop,R.drawable.ic_stop,Color.WHITE);
@@ -233,7 +245,13 @@ public class Main extends Activity {
         });
     }
     private String time(long ms){return String.format(Locale.ROOT,"%d:%02d",ms/60000,ms/1000%60);}
-    private String title(Note n){return prefs.getString("title"+n.key,n.name.replaceFirst("(?i)\\.m4a$",""));}
+    private boolean autoTitle(Note n){
+        return n.date!=0 && n.name.matches("Nota [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2}.*") && !prefs.contains("title"+n.key);
+    }
+    private String title(Note n){
+        if(autoTitle(n))return "Nota de las "+new SimpleDateFormat("HH:mm",Locale.ROOT).format(new Date(n.date));
+        return prefs.getString("title"+n.key,n.name.replaceFirst("(?i)\\.m4a$",""));
+    }
     private String query="";
     private void populate(LinearLayout list){
         list.removeAllViews();
@@ -243,7 +261,7 @@ public class Main extends Activity {
             boolean star=prefs.getBoolean("star"+n.key,false);
             if(star!=(pass==0))continue;
             String body=prefs.getString(n.key,"");
-            if(!(title(n)+" "+body).toLowerCase(Locale.ROOT).contains(query))continue;
+            if(!(title(n)+" "+n.name+" "+body).toLowerCase(Locale.ROOT).contains(query))continue;
             String group=star?"Destacadas":n.date==0?"Vinculadas":
                 android.text.format.DateUtils.isToday(n.date)?"Hoy":
                 new SimpleDateFormat("d 'de' MMMM yyyy",new Locale("es","AR")).format(new Date(n.date));
@@ -284,7 +302,8 @@ public class Main extends Activity {
         TextView name=text(info,title(n),17,ink);name.setMaxLines(2);name.setTypeface(Typeface.create("sans-serif-medium",0));
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         String stamp=n.date==0?"Archivo vinculado":new SimpleDateFormat("HH:mm",Locale.ROOT).format(new Date(n.date));
-        text(info,stamp+(n.duration>0?"   ·   "+time(n.duration):""),13,sub);
+        String duration=n.duration>0?time(n.duration):"Audio";
+        text(info,autoTitle(n)?duration+(prefs.contains(n.key)?"   ·   Transcrita":""):stamp+"   ·   "+duration,13,sub);
         if(prefs.contains(n.key)){
             TextView preview=text(info,prefs.getString(n.key,""),14,sub);
             preview.setSingleLine();preview.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -458,6 +477,7 @@ public class Main extends Activity {
         TextView name=text(page,title(n),28,ink);
         name.setLetterSpacing(-.025f);name.setOnLongClickListener(v->{options(n);return true;});
         String date=n.date==0?"Archivo vinculado":new SimpleDateFormat("EEEE d 'de' MMMM · HH:mm",new Locale("es","AR")).format(new Date(n.date));
+        if(autoTitle(n))date=date.split(" · ")[0];
         text(page,date,15,sub);space(page,1,20);
         LinearLayout panel=box(page,false,surface,18);
         wave=new Wave();
