@@ -1,8 +1,11 @@
-## Transcribir sin cuenta
+## Escuchá cuando quieras
 
-- **Descargar Turbo** instala Whisper Large V3 Turbo en el teléfono (574 MB). Requiere Internet solo para descargarlo. Después tocá **Usar Turbo** en una nota. Ajustamos el procesamiento para notas cortas. Usa más memoria y batería que Tiny.
-- **Transcribir con Tiny** sigue disponible sin descargar nada.
-- **Probar sin clave** permite solicitar una transcripción a la demo pública de Hugging Face. Es experimental. En las pruebas no hubo GPU disponible. Usá Turbo para notas privadas o cuando la demo esté saturada.
-- Groq sigue disponible si ya tenés clave y acceso al servicio.
+Cada nota se abre en pausa, incluso al volver a abrirla. Tocá **Reproducir** para escuchar. El buscador está arriba, y **Noche** y **Grabar** quedan siempre a mano. Mantené pulsada una nota o tocá ⋮ para organizarla.
 
-Cada envío web requiere confirmación. El texto anterior se conserva si falla el pedido. Actualizá desde Obtainium sin desinstalar.
+## Un solo botón Transcribir
+
+- **Mayor precisión** usa Whisper Large V3 Turbo en el teléfono.
+- **Rápida** usa Whisper Tiny en el teléfono.
+- **En la web** usa [NoteTakers](https://notetakers.vipresearch.ca/stt_docs.php) solo después de confirmar. No requiere clave. La cuota publicada es de 10 pedidos diarios por IP.
+
+Los dos modelos locales vienen instalados. El APK pesa unos 581 MiB. Usá Wi-Fi para actualizar sin desinstalar. Se conservan las notas y transcripciones. La actualización elimina la descarga duplicada de Turbo de la versión 1.3, si existía.
